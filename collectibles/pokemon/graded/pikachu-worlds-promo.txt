@@ -1,0 +1,9 @@
+order: 025
+name: Pikachu
+year: 2025
+set: Scarlet & Violet Black Star Promos
+number: 225
+variety: World Championships
+grade: 9 MINT
+image: pikachu-worlds-promo.jpg
+---

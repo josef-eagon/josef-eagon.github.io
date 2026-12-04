@@ -198,7 +198,7 @@ An optional sentence about the card goes here.
 
 - Any line you leave blank is simply not shown. A card with no `name:` shows "Card details coming soon".
 - `image:` is a filename in `media/cards/`. Leave it blank and the card shows a "photo coming soon" box.
-- `order` sets the order on the page (01 shows first).
+- `order` is the Pokémon's National Pokédex number with 3 digits (Charizard `006`, Raticate `020`, Mew `151`). Cards show in Pokédex order. Keep `151.txt` in Pokédex order too.
 - On the page, each slab is a flip card like the photos: the front is the slab picture, and clicking or tapping it flips it to show these details plus any note you wrote under `---`.
 - Cert numbers are deliberately not shown or stored here. Blur the cert number and barcode on the slab photo before adding it to `media/cards/`.
 

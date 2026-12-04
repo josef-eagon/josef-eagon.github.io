@@ -1,0 +1,9 @@
+order: 006
+name: Charizard V, Full Art
+year: 2022
+set: Sword & Shield Black Star Promos
+number: 260
+variety: Ultra-Premium Collection
+grade: 9 MINT
+image: charizard-v-promo.jpg
+---

@@ -1,0 +1,9 @@
+order: 096
+name: Drowzee
+year: 2000
+set: Team Rocket
+number: 54
+variety: 
+grade: 8 NM-MT
+image: drowzee-team-rocket.jpg
+---

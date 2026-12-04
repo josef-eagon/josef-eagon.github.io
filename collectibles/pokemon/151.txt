@@ -2,7 +2,10 @@
 # Example:  Charizard, Base Set
 # Lines starting with # are notes and don't show on the site.
 # Kept in Pokedex order (#1 Bulbasaur to #151 Mew).
+# These came from the graded PSA slabs:
+Charizard V, Sword & Shield Black Star Promos
 Raticate, XY Evolutions
+Pikachu, Scarlet & Violet Black Star Promos
 Raichu, Ascended Heroes
 Nidoking, Scarlet & Violet 151
 Psyduck, Destined Rivals
@@ -10,6 +13,7 @@ Abra, Base Set
 Radiant Alakazam, Sword & Shield Silver Tempest
 Machoke, XY Evolutions
 Magneton, Fossil
+Drowzee, Team Rocket
 Hitmonchan, Base Set
 Tangela, Japanese XY Cruel Traitor
 Magmar, Fossil
