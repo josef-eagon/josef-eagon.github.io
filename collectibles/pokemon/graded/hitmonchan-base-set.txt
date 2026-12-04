@@ -1,0 +1,9 @@
+order: 06
+name: Hitmonchan Holo
+year: 1999
+set: Base Set
+number: 7
+variety:
+grade: 8 NM-MT
+image: hitmonchan-base-set.jpg
+---
