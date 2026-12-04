@@ -1,0 +1,5 @@
+title: Cicero Ruins
+image: cicero-ruins.jpg
+order: 02
+---
+Quote from How to Win an Election

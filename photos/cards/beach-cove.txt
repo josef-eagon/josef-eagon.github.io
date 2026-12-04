@@ -1,0 +1,5 @@
+title: Beach Cove
+image: beach-cove.jpg
+order: 01
+---
+Monterey, California November 2026

@@ -1,6 +1,7 @@
 # Generated story pages. Don't edit these by hand and don't commit them;
 # python3 build.py (on your computer, or automatically on GitHub) creates them.
 stories/
+photos/index.html
 
 # Python leftovers
 __pycache__/

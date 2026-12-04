@@ -191,3 +191,119 @@ body::after {
     max-height: 70vh;
   }
 }
+
+/* ---------- 10. PHOTO FLIP CARDS ----------
+   A grid of pictures. Click or tap a card to flip it over and read
+   the note on the back. */
+.hint { margin: 0.25rem 0 1rem; }
+
+.photo-grid {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.1rem;
+}
+
+.flip-card {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  perspective: 900px;
+}
+.flip-card:focus { outline: none; }
+.flip-card:focus-visible {
+  outline: 2px solid var(--phosphor);
+  outline-offset: 3px;
+}
+
+.flip-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.6s ease;
+}
+.flip-card[aria-pressed="true"] .flip-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  /* Thin glowing green frame, in keeping with the CRT look. */
+  border: 1px solid var(--phosphor-dim);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--phosphor) 30%, transparent);
+  background: #000;
+}
+.flip-front img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none; /* a click flips the card; it doesn't open the image */
+}
+
+.flip-back {
+  transform: rotateY(180deg);
+  background: var(--background);
+  color: var(--phosphor);
+  padding: 0.7rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  overflow: auto;
+  text-shadow: var(--glow);
+}
+.flip-title {
+  font-weight: normal;
+  font-size: 1.15em;
+  display: block;
+}
+.flip-text { min-height: 0; }
+.flip-text p { margin: 0 0 0.6em; }
+.flip-text p:last-child { margin-bottom: 0; }
+
+@media (max-width: 800px) {
+  .photo-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 420px) {
+  .photo-grid { grid-template-columns: 1fr; }
+}
+
+/* Instant swap instead of a 3D spin, for anyone who prefers less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner {
+    transform: none !important;
+    transition: none;
+  }
+  .flip-face {
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+    transform: none;
+    transition: opacity 0.15s ease;
+  }
+  .flip-back {
+    opacity: 0;
+    z-index: 0;
+  }
+  .flip-card[aria-pressed="true"] .flip-front {
+    opacity: 0;
+    z-index: 0;
+  }
+  .flip-card[aria-pressed="true"] .flip-back {
+    opacity: 1;
+    z-index: 1;
+  }
+}

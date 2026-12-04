@@ -19,18 +19,19 @@ site/
 ├── fables/             ← the fables themselves (this is what you edit)
 │   ├── a-man-and-his-horse.txt
 │   └── ...
-├── media/              ← optional pictures and videos for the fables
+├── media/              ← pictures and videos (fable clips, and photos/)
+│   └── photos/         ← the photo files used on the Photos page
 ├── stories/            ← web pages built from fables/  (don't edit these by hand)
-│   ├── index.html      ← the list of all fables
-│   └── a-man-and-his-horse.html
-├── photos/index.html   ← photos section (work in progress for now)
+├── photos/
+│   ├── cards/          ← one text file per photo (this is what you edit)
+│   └── index.html      ← the photo grid (built by build.py; don't edit by hand)
 └── README.md           ← this file
 ```
 
 ## The 3 things you need to know
 
 1. **The fables live in `fables/` as plain text.** Each file is one fable. That's the "source of truth" — if the website and the text file ever disagree, trust the text file and run the build script again.
-2. **`build.py` makes the web pages.** After you change a fable, run it once, then refresh your browser.
+2. **`build.py` makes the web pages.** After you change a fable or a photo card, run it once, then refresh your browser.
 3. **`style.css` is the look.** Every page uses this one file, so a change here restyles the whole site.
 
 Anything between `<!--` and `-->` in HTML (or `/*` and `*/` in CSS) is a note to yourself; browsers ignore it.
@@ -112,10 +113,44 @@ Videos play on their own, silently, and loop like a short clip. If someone has "
 
 To take a fable off the site, move its `.txt` file out of `fables/` (or delete it) and run `python3 build.py` again.
 
-## The home page and photos
+## How to add a photo (or write on the back)
+
+Each photo is a little card. The front is the picture; click or tap it and it flips over to show whatever you write.
+
+A card file looks like this (`photos/cards/beach-cove.txt`):
+
+```
+title: Beach Cove
+image: beach-cove.jpg
+order: 01
+---
+The text on the back of the card goes here.
+
+You can use more than one paragraph.
+```
+
+- `title` is the short name on the back of the card (and the label for the picture).
+- `image` is the picture's filename in the `media/photos/` folder.
+- `order` is a number that sets the order on the page, smallest first (01, then 02, then 03…). To rearrange photos, change these numbers and rebuild.
+- `focus` is optional. If a picture looks cropped oddly in the square card, add a line like `focus: center 30%` (that's CSS object-position: how the photo is framed inside the square). Most photos don't need this.
+- Everything below `---` is the writing on the back. If you leave it blank, the back will say “(words coming soon)” until you add some.
+
+**To add a new photo:**
+
+1. Put the picture file in `media/photos/`. Use a simple lowercase name with dashes, like `beach-cove.jpg`.
+2. In `photos/cards/`, copy an existing `.txt` file and rename the copy to match, like `beach-cove.txt`.
+3. Open the copy and change the `title`, `image` filename, and `order` (use the next number). Type the back-of-card text under the `---` line, or leave that part empty for now.
+4. Run `python3 build.py` from this folder, then refresh your browser.
+
+**To change the writing on a card:** open its `.txt` file in `photos/cards/`, edit the text below `---`, save, and run `python3 build.py` again.
+
+**To take a photo off the page:** move (or delete) its `.txt` file from `photos/cards/` and run `python3 build.py`. You can leave the picture in `media/photos/` or remove it too.
+
+On github.com you can edit a card file with the pencil icon, commit the change, and the live site will rebuild itself in about a minute — same as with fables.
+
+## The home page
 
 - The introduction under `whoami` on the home page lives in `index.html`. You can rewrite it there any time. No need to run `build.py` for that — the home page is just that one file.
-- `photos/` is a work-in-progress page for now. When you have pictures you want to show, we can add them the same way stories were added.
 - Apps and blog aren't linked yet. We can add those later; it'll be a short job.
 
 ## Changing the look
@@ -138,4 +173,4 @@ You don't have to run anything on your computer to update the live site.
 2. Save the change (GitHub calls this a commit).
 3. The site rebuilds itself. In about a minute, refresh https://josef-eagon.github.io/ and you should see the update.
 
-The stories list and individual story pages are built automatically from the files in `fables/`. You don't need to edit anything in `stories/` or run `python3 build.py` for a change to go live — that's only for previewing on your own computer.
+The stories pages are built automatically from the files in `fables/`, and the Photos page is built from `photos/cards/` and `media/photos/`. You don't need to edit anything in `stories/` or `photos/index.html`, or run `python3 build.py`, for a change to go live — that's only for previewing on your own computer.

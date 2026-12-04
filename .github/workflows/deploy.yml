@@ -34,9 +34,10 @@ jobs:
 
       - name: Assemble published files
         run: |
-          mkdir -p _site
+          mkdir -p _site/photos
           cp index.html style.css script.js .nojekyll _site/
-          cp -r stories media photos _site/
+          cp -r stories media _site/
+          cp photos/index.html _site/photos/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

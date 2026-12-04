@@ -9,6 +9,9 @@ It reads every .txt file in the fables/ folder and writes:
     stories/<name>.html   — one page per fable
     stories/index.html    — a list of all the fables
 
+It also reads photos/cards/*.txt and writes:
+    photos/index.html     — the flip-card photo grid
+
 You don't need to edit the HTML in stories/ by hand. Change a .txt file,
 run this script again, and refresh your browser.
 """
@@ -26,6 +29,9 @@ SITE = Path(__file__).resolve().parent
 FABLES_DIR = SITE / "fables"
 STORIES_DIR = SITE / "stories"
 MEDIA_DIR = SITE / "media"
+PHOTO_CARDS_DIR = SITE / "photos" / "cards"
+PHOTO_MEDIA_DIR = MEDIA_DIR / "photos"
+PHOTOS_DIR = SITE / "photos"
 
 # --- Easy toggles (change these, then run: python3 build.py) ---
 
@@ -401,6 +407,164 @@ def index_page(fables: list[dict]) -> str:
     return page_shell("Stories", inner)
 
 
+def read_photo_card(path: Path) -> dict:
+    """Read one photos/cards/<slug>.txt file."""
+    raw = path.read_text(encoding="utf-8")
+    raw = raw.replace("\r\n", "\n").replace("\r", "\n")
+    if "\n---\n" not in raw:
+        if raw.strip().endswith("---"):
+            raw = raw.rstrip() + "\n"
+        else:
+            raise SystemExit(
+                f"Hmm, {path.name} is missing the '---' line that separates "
+                f"the header from the text on the back of the card."
+            )
+
+    if "\n---\n" in raw:
+        header_text, body = raw.split("\n---\n", 1)
+    else:
+        header_text, body = raw.split("\n---", 1)
+    body = body.strip("\n")
+
+    meta = {}
+    for line in header_text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if ":" not in line:
+            raise SystemExit(
+                f"In {path.name}, this header line doesn't look right:\n"
+                f"    {line}\n"
+                f"Each header line should be like:  title: Beach Cove"
+            )
+        key, value = line.split(":", 1)
+        meta[key.strip().lower()] = value.strip()
+
+    title = meta.get("title")
+    image_name = meta.get("image")
+    if not title:
+        raise SystemExit(f"{path.name} needs a title: line.")
+    if not image_name:
+        raise SystemExit(
+            f"{path.name} needs an image: line, like:  image: beach-cove.jpg"
+        )
+    if Path(image_name).name != image_name or "/" in image_name or "\\" in image_name:
+        raise SystemExit(
+            f"In {path.name}, image: should be just a filename in media/photos/, "
+            f"like:  image: beach-cove.jpg"
+        )
+
+    order_raw = meta.get("order", "999")
+    try:
+        order = int(order_raw)
+    except ValueError:
+        raise SystemExit(f"{path.name} has a non-numeric order: {order_raw!r}")
+
+    focus = meta.get("focus", "center").strip() or "center"
+    # Only allow a simple CSS object-position value (keywords and percentages).
+    if not re.fullmatch(r"[A-Za-z0-9.%\-\s]+", focus):
+        raise SystemExit(
+            f"In {path.name}, focus: should be a simple position like "
+            f"'center' or 'center 30%'."
+        )
+
+    return {
+        "slug": path.stem,
+        "title": title,
+        "display_title": title_case(title),
+        "image_name": image_name,
+        "image_path": PHOTO_MEDIA_DIR / image_name,
+        "focus": focus,
+        "order": order,
+        "body": body,
+        "path": path,
+    }
+
+
+def load_photo_cards() -> list[dict]:
+    if not PHOTO_CARDS_DIR.is_dir():
+        return []
+    files = sorted(p for p in PHOTO_CARDS_DIR.glob("*.txt") if p.is_file())
+    cards = []
+    for path in files:
+        card = read_photo_card(path)
+        if not card["image_path"].is_file():
+            print(
+                f"Warning: {path.name} lists image: {card['image_name']}, "
+                f"but I can't find site/media/photos/{card['image_name']}. Skipping it.",
+                file=sys.stderr,
+            )
+            continue
+        cards.append(card)
+    cards.sort(key=lambda c: (c["order"], c["display_title"].casefold()))
+    return cards
+
+
+def photo_back_text(card: dict) -> str:
+    """HTML for the back of a card. Empty body gets a dim placeholder."""
+    body = card["body"].strip()
+    if not body:
+        return '                <p class="dim">(words coming soon)</p>'
+    html_body = render_paragraphs(body.split("\n"))
+    padded = []
+    for line in html_body.split("\n"):
+        padded.append(("                " + line) if line else line)
+    return "\n".join(padded)
+
+
+def photos_page(cards: list[dict]) -> str:
+    if not cards:
+        grid = '    <p class="dim">No photos yet.</p>\n'
+    else:
+        items = []
+        for card in cards:
+            title = html.escape(card["display_title"])
+            src = html.escape(f"../media/photos/{card['image_name']}", quote=True)
+            label = html.escape(
+                f"{card['display_title']}. Tap to flip and read the back.",
+                quote=True,
+            )
+            focus = card.get("focus", "center")
+            pos_attr = ""
+            if focus.lower() != "center":
+                pos = html.escape(focus, quote=True)
+                pos_attr = f' style="object-position: {pos};"'
+            back = photo_back_text(card)
+            items.append(
+                "      <li>\n"
+                f'        <button type="button" class="flip-card" aria-pressed="false" aria-label="{label}">\n'
+                '          <span class="flip-inner">\n'
+                '            <span class="flip-face flip-front">\n'
+                f'              <img src="{src}" alt="{title}" loading="lazy"{pos_attr}>\n'
+                "            </span>\n"
+                '            <span class="flip-face flip-back">\n'
+                '              <div class="flip-text">\n'
+                f"{back}\n"
+                "              </div>\n"
+                "            </span>\n"
+                "          </span>\n"
+                "        </button>\n"
+                "      </li>"
+            )
+        grid = (
+            '    <p class="dim hint">tap a photo to flip it</p>\n'
+            '    <ul class="photo-grid">\n'
+            + "\n".join(items)
+            + "\n    </ul>\n"
+        )
+
+    inner = (
+        '    <p><span class="prompt">josef@portfolio:~/photos$</span> ls</p>\n'
+        "\n"
+        f"{grid}"
+        '    <p><span class="prompt">josef@portfolio:~/photos$</span> <span class="cursor"></span></p>\n'
+        "\n"
+        '    <p><a href="../index.html">&larr; Home</a></p>'
+    )
+    return page_shell("Photos", inner, extra_script=True)
+
+
+
 def write(path: Path, content: str) -> None:
     if not content.endswith("\n"):
         content += "\n"
@@ -435,6 +599,11 @@ def build() -> int:
     print(f"Dates: {dates_label}.  Sort: {sort_label}.")
     if removed:
         print("Removed leftover pages: " + ", ".join(removed))
+
+    cards = load_photo_cards()
+    PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+    write(PHOTOS_DIR / "index.html", photos_page(cards))
+    print(f"Built photos/index.html with {len(cards)} card(s).")
     return 0
 
 

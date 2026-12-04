@@ -1,0 +1,5 @@
+title: Jack-o'-lantern
+image: jack-o-lantern.jpg
+order: 04
+---
+Pumpkin carved with dremel tool, October 2026

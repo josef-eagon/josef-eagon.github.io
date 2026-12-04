@@ -1,0 +1,5 @@
+title: Arby's Hat
+image: arbys-hat.jpg
+order: 09
+---
+The sign still stands! El Paso, Texas 2026
