@@ -1,0 +1,9 @@
+order: 136
+name: Flareon ex
+year: 2025
+set: Prismatic Evolutions
+number: 014
+variety: Surprise Box Exclusive
+grade: 10 GEM MT
+image: flareon-ex-prismatic-evolutions.jpg
+---

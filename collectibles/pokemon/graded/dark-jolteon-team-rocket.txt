@@ -1,0 +1,9 @@
+order: 135
+name: Dark Jolteon
+year: 2000
+set: Team Rocket
+number: 38
+variety:
+grade: 7 NM
+image: dark-jolteon-team-rocket.jpg
+---
