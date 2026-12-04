@@ -1,4 +1,4 @@
-order: 04
+order: 020
 name: Raticate, Reverse Foil
 year: 2016
 set: XY Evolutions

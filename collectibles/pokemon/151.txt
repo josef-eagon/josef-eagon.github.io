@@ -1,17 +1,17 @@
 # One card per line: Pokemon name, then the set if you know it.
 # Example:  Charizard, Base Set
 # Lines starting with # are notes and don't show on the site.
-# These came from the graded PSA slabs:
-Magmar, Fossil
+# Kept in Pokedex order (#1 Bulbasaur to #151 Mew).
 Raticate, XY Evolutions
-Mew, Scarlet & Violet Black Star Promos
-Psyduck, Destined Rivals
-Magneton, Fossil
-Nidoking, Scarlet & Violet 151
-Abra, Base Set
-Hitmonchan, Base Set
-Radiant Alakazam, Sword & Shield Silver Tempest
-Eevee ex, Scarlet & Violet Black Star Promos
 Raichu, Ascended Heroes
-Tangela, Japanese XY Cruel Traitor
+Nidoking, Scarlet & Violet 151
+Psyduck, Destined Rivals
+Abra, Base Set
+Radiant Alakazam, Sword & Shield Silver Tempest
 Machoke, XY Evolutions
+Magneton, Fossil
+Hitmonchan, Base Set
+Tangela, Japanese XY Cruel Traitor
+Magmar, Fossil
+Eevee ex, Scarlet & Violet Black Star Promos
+Mew, Scarlet & Violet Black Star Promos

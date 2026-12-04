@@ -1,4 +1,4 @@
-order: 12
+order: 034
 name: Nidoking
 year: 2023
 set: Scarlet & Violet 151

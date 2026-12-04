@@ -1,4 +1,4 @@
-order: 09
+order: 082
 name: Magneton Holo
 year: 1999
 set: Fossil

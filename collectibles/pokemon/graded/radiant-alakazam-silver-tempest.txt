@@ -1,4 +1,4 @@
-order: 01
+order: 065
 name: Radiant Alakazam
 year: 2022
 set: Sword & Shield Silver Tempest

@@ -1,4 +1,4 @@
-order: 07
+order: 054
 name: Misty's Psyduck
 year: 2025
 set: Destined Rivals

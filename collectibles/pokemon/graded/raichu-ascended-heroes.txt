@@ -1,4 +1,4 @@
-order: 08
+order: 026
 name: Raichu
 year: 2026
 set: Ascended Heroes

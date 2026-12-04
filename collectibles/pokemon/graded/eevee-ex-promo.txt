@@ -1,4 +1,4 @@
-order: 06
+order: 133
 name: Eevee ex
 year: 2025
 set: Scarlet & Violet Black Star Promos
