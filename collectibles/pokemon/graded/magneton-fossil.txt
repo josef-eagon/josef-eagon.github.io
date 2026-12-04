@@ -1,0 +1,9 @@
+order: 05
+name: Magneton Holo
+year: 1999
+set: Fossil
+number: 11
+variety: 1st Edition
+grade: 8 NM-MT
+image: magneton-fossil.jpg
+---

@@ -1,0 +1,9 @@
+order: 06
+name: Nidoking
+year: 2023
+set: Scarlet & Violet 151
+number: 174
+variety: Illustration Rare
+grade: 8 NM-MT
+image: nidoking-sv-151.jpg
+---

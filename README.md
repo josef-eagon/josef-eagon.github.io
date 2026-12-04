@@ -174,3 +174,56 @@ You don't have to run anything on your computer to update the live site.
 3. The site rebuilds itself. In about a minute, refresh https://josef-eagon.github.io/ and you should see the update.
 
 The stories pages are built automatically from the files in `fables/`, and the Photos page is built from `photos/cards/` and `media/photos/`. You don't need to edit anything in `stories/` or `photos/index.html`, or run `python3 build.py`, for a change to go live — that's only for previewing on your own computer.
+
+## Collectibles (Pokémon cards)
+
+The Collectibles page lives in `collectibles/`. `python3 build.py` creates `collectibles/index.html` and `collectibles/pokemon/index.html`. Don't edit those two by hand.
+
+### Graded cards
+
+Each graded card has one small file in `collectibles/pokemon/graded/`, named with a short nickname, for example `magmar-fossil.txt`. Don't use the PSA cert number in file names or anywhere else: this repo is public.
+
+```
+order: 01
+name: Charizard
+year: 1999
+set: Base Set
+number: 4
+variety: Holo
+grade: 9
+image: magmar-fossil.jpg
+---
+An optional sentence about the card goes here.
+```
+
+- Any line you leave blank is simply not shown. A card with no `name:` shows "Card details coming soon".
+- `image:` is a filename in `media/cards/`. Leave it blank and the card shows a "photo coming soon" box.
+- `order` sets the order on the page (01 shows first).
+- On the page, each slab is a flip card like the photos: the front is the slab picture, and clicking or tapping it flips it to show these details plus any note you wrote under `---`.
+- Cert numbers are deliberately not shown or stored here. Blur the cert number and barcode on the slab photo before adding it to `media/cards/`.
+
+### The original 151
+
+List the cards you own in `collectibles/pokemon/151.txt`, one per line: the Pokémon's name, then the set if you know it.
+
+```
+Charizard, Base Set
+Pikachu, Jungle
+```
+
+Lines starting with `#` are notes and don't appear on the site. The page counts the lines and shows something like `2/151`. While the list is empty, it shows a friendly "just getting started" note.
+
+### Adding another kind of collectible later
+
+Add a line to the list in `collectibles_page()` in `build.py`, next to "Pokémon Cards".
+
+## Contact page
+
+The Contact page is built from `contact/contact.txt`. Each line is one way to reach you, written as `what people see | the link`:
+
+```
+Josef on X (@josefeagon) | https://x.com/josefeagon
+More ways to reach me coming soon.
+```
+
+A line without a `|` shows as a small note. Lines starting with `#` are notes to yourself. Run `python3 build.py` after editing. (There's deliberately no email address on the site for now.)

@@ -307,3 +307,14 @@ body::after {
     z-index: 1;
   }
 }
+
+/* --- Collectibles: graded card "slabs" --- */
+.slab-grid { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+.slab-card { aspect-ratio: 3 / 5; }           /* slabs are tall, not square */
+.slab-card .flip-front img { object-fit: contain; } /* show the whole slab, never stretched */
+.slab-card .flip-back { line-height: 1.15; font-size: 0.95em; }
+.slab-card .flip-text p { margin: 0 0 0.45em; }
+.slab-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.grade { font-size: 1.3rem; }
+@media (max-width: 800px) { .slab-grid { grid-template-columns: repeat(2, 1fr); } }

@@ -1,0 +1,9 @@
+order: 02
+name: Raticate, Reverse Foil
+year: 2016
+set: XY Evolutions
+number: 67
+variety: 
+grade: 9 MINT
+image: raticate-xy-evolutions.jpg
+---

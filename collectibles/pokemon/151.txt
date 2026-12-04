@@ -1,0 +1,11 @@
+# One card per line: Pokemon name, then the set if you know it.
+# Example:  Charizard, Base Set
+# Lines starting with # are notes and don't show on the site.
+# These came from the graded PSA slabs:
+Magmar, Fossil
+Raticate, XY Evolutions
+Mew, Scarlet & Violet Black Star Promos
+Psyduck, Destined Rivals
+Magneton, Fossil
+Nidoking, Scarlet & Violet 151
+Abra, Base Set

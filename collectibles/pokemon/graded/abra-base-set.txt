@@ -1,0 +1,9 @@
+order: 07
+name: Abra
+year: 1999
+set: Base Set
+number: 43
+variety: 
+grade: 7 NM
+image: abra-base-set.jpg
+---

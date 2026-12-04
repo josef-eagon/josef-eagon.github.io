@@ -1,0 +1,9 @@
+order: 03
+name: Mew ex
+year: 2023
+set: Scarlet & Violet Black Star Promos
+number: 053
+variety: 151 Ultra-Premium Collection
+grade: 9 MINT
+image: mew-ex-promo.jpg
+---
