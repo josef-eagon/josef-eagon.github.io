@@ -38,6 +38,10 @@ jobs:
           cp index.html style.css script.js .nojekyll _site/
           cp -r stories media _site/
           cp photos/index.html _site/photos/
+          for f in collectibles/index.html collectibles/pokemon/index.html contact/index.html; do
+            mkdir -p "_site/$(dirname "$f")"
+            cp "$f" "_site/$f"
+          done
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
