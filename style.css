@@ -1,0 +1,193 @@
+/* =========================================================
+   style.css — the one stylesheet for the whole site.
+   Every page links to this file, so a change here changes
+   the look of every page at once.
+   ========================================================= */
+
+/* ---------- 1. COLORS ----------
+   Want amber instead of green? Swap the two "phosphor" lines:
+   comment out the green ones and un-comment the amber ones.
+   (A line wrapped in slash-star ... star-slash is a comment.) */
+:root {
+  /* GREEN phosphor (default) */
+  --phosphor:     #33ff66;   /* main text color            */
+  --phosphor-dim: #1f9e44;   /* dimmer text: dates, notes  */
+
+  /* AMBER phosphor — un-comment these two to switch:
+  --phosphor:     #ffb000;
+  --phosphor-dim: #a87400;
+  */
+
+  --background:   #0a0f0a;   /* near-black screen          */
+  /* Text glow: a tight glow plus a soft wide one, made from the phosphor color
+     at 35% strength, so it follows whichever color you pick above. */
+  --glow: 0 0 1px var(--phosphor),
+          0 0 8px color-mix(in srgb, var(--phosphor) 35%, transparent);
+}
+
+/* ---------- 2. THE BASIC PAGE ---------- */
+* { box-sizing: border-box; }  /* makes widths easier to reason about */
+
+/* Fill the window on short pages, and grow with the content on tall ones,
+   so the background never stops partway down a long story. */
+html, body {
+  margin: 0;
+  min-height: 100%;
+  min-height: 100vh;
+  background-color: var(--background);
+}
+
+body {
+  position: relative;         /* so the vignette (body::after) covers the whole body */
+  color: var(--phosphor);
+  font-family: "VT323", "Courier New", monospace; /* retro font, with fallbacks */
+  font-size: 1.5rem;
+  line-height: 1.4;
+  text-shadow: var(--glow);   /* the soft phosphor glow */
+  /* Scanlines tile the full page height, so they don't cut off mid-story. */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0)    0px,
+    rgba(0, 0, 0, 0)    2px,
+    rgba(0, 0, 0, 0.25) 3px,
+    rgba(0, 0, 0, 0)    4px
+  );
+}
+
+/* The "screen" holds all page content and keeps lines from getting too long. */
+.screen {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+/* ---------- 3. TEXT ---------- */
+h1, h2, h3 { font-weight: normal; margin: 1.2em 0 0.4em; }
+h1 { font-size: 2.2rem; }
+h2 { font-size: 1.7rem; }
+p  { margin: 0 0 1em; }
+
+a { color: var(--phosphor); }
+a:hover, a:focus {             /* invert colors on hover, like a selected menu item */
+  background: var(--phosphor);
+  color: var(--background);
+  text-shadow: none;
+  outline: none;
+}
+
+.dim    { color: var(--phosphor-dim); text-shadow: none; }  /* dates, notes, small print (no glow, so it stays crisp) */
+.prompt { color: var(--phosphor-dim); text-shadow: none; }  /* the "josef@portfolio:~$" part */
+
+/* A box around placeholder text so it's obvious what to replace. */
+.placeholder {
+  border: 1px dashed var(--phosphor-dim);
+  padding: 0.6rem 0.9rem;
+  margin: 0.5rem 0 1.2rem;
+}
+.placeholder p:last-child { margin-bottom: 0; } /* no extra gap at the bottom of the box */
+
+/* ---------- 4. MENUS AND LISTS ---------- */
+.menu { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; }
+.menu li { margin: 0.25rem 0; }
+.menu li::before { content: "> "; color: var(--phosphor-dim); } /* arrow before each item */
+
+/* ---------- 5. THE BLINKING CURSOR ---------- */
+.cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1em;
+  background: var(--phosphor);
+  vertical-align: text-bottom;
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ---------- 6. CRT EFFECTS ----------
+   The vignette sits on top of the whole document (not just the first
+   screenful). "pointer-events: none" means clicks pass straight through it.
+   Scanlines are painted as body's background, so they tile the full height. */
+
+/* Vignette: edges fade darker, like curved glass. position: absolute
+   (not fixed) so it stretches with a tall page and doesn't leave a
+   visible seam where a single screen would have ended. */
+body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 11;
+  background: radial-gradient(ellipse at center,
+              rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.6) 100%);
+  animation: flicker 6s infinite;  /* very faint brightness flicker */
+}
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  48%      { opacity: 0.92; }
+  50%      { opacity: 1; }
+}
+
+/* Respect people who turn off animations in their device settings:
+   no flicker, and the cursor stays solid instead of blinking. */
+@media (prefers-reduced-motion: reduce) {
+  body::after, .cursor { animation: none; }
+}
+
+/* ---------- 7. SMALL SCREENS (phones) ---------- */
+@media (max-width: 600px) {
+  body    { font-size: 1.25rem; }
+  h1      { font-size: 1.8rem; }
+  .screen { padding: 1.5rem 1rem 3rem; }
+}
+
+/* ---------- 8. FABLE PAGES ----------
+   Extra styles used on story pages generated by build.py. */
+
+/* Keep long titles, prompts, and URLs from spilling off a phone screen. */
+.screen { overflow-wrap: break-word; }
+
+/* The row of dashes (— — — — —) that separates a fable from its coda. */
+.divider {
+  color: var(--phosphor-dim);
+  text-shadow: none;
+  letter-spacing: 0.12em;
+  margin: 1.5em 0 0.8em;
+}
+
+/* The coda is the short afterword that often starts with "oho!".
+   It's a little quieter than the fable itself, so the two parts read apart. */
+.coda {
+  color: var(--phosphor-dim);
+  text-shadow: none;
+}
+.coda p { margin: 0 0 0.8em; }
+
+/* ---------- 9. FABLE PICTURES AND VIDEOS ----------
+   Optional media that sits between the title and the story text. */
+.media {
+  margin: 1.2em auto 1.6em;
+  padding: 0;
+  max-width: 100%;
+  text-align: center;
+}
+.media img,
+.media video {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  max-height: 60vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: #000;
+  /* A thin glowing green frame, in keeping with the CRT look. */
+  border: 1px solid var(--phosphor-dim);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--phosphor) 30%, transparent);
+}
+
+@media (max-width: 600px) {
+  .media img,
+  .media video {
+    width: 100%;
+    max-height: 70vh;
+  }
+}

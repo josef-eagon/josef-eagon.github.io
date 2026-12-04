@@ -1,0 +1,141 @@
+# Josef's portfolio site
+
+A tiny website that looks like an old green-screen computer terminal.
+It's plain HTML, CSS, and a folder of fable text files. No frameworks, no installs.
+
+To look at it on your computer, either:
+
+- double-click `index.html` to open it in your browser, or
+- in a terminal, go to this folder and run `python3 -m http.server`, then visit http://localhost:8000
+
+## What's in the folder
+
+```
+site/
+├── index.html          ← the home page
+├── style.css           ← ALL the styling: colors, font, scanlines, glow
+├── script.js           ← optional effects (typing on the home page, video motion setting)
+├── build.py            ← the script that turns fable text into web pages
+├── fables/             ← the fables themselves (this is what you edit)
+│   ├── a-man-and-his-horse.txt
+│   └── ...
+├── media/              ← optional pictures and videos for the fables
+├── stories/            ← web pages built from fables/  (don't edit these by hand)
+│   ├── index.html      ← the list of all fables
+│   └── a-man-and-his-horse.html
+├── photos/index.html   ← photos section (work in progress for now)
+└── README.md           ← this file
+```
+
+## The 3 things you need to know
+
+1. **The fables live in `fables/` as plain text.** Each file is one fable. That's the "source of truth" — if the website and the text file ever disagree, trust the text file and run the build script again.
+2. **`build.py` makes the web pages.** After you change a fable, run it once, then refresh your browser.
+3. **`style.css` is the look.** Every page uses this one file, so a change here restyles the whole site.
+
+Anything between `<!--` and `-->` in HTML (or `/*` and `*/` in CSS) is a note to yourself; browsers ignore it.
+
+The green command prompts (like `josef@portfolio:~$ ls`) are just decoration. Clickable things on the pages — "Stories", "Photos", the fable titles, "← Home" — are written in plain English.
+
+## How to edit a fable
+
+1. Open the matching file in the `fables` folder. For example, `fables/a-man-and-his-horse.txt`.
+2. Change whatever you want. Keep the header lines at the top, then the `---` divider, then the story.
+3. Save the file.
+4. In a terminal, go to this `site` folder and run:
+
+   ```
+   python3 build.py
+   ```
+
+5. Refresh your browser. That's the whole update.
+
+A fable file looks like this:
+
+```
+title: The Fox and the Grapes
+date: 2026-06-30
+x: https://x.com/josefeagon/status/2072002262151659606
+order: 01
+---
+A Fox stopped to behold grapes high up on a vine.
+
+...the rest of the fable...
+
+— — — — —
+
+oho! a short afterword, if there is one
+```
+
+- `title` is the heading on the page. You can write it naturally; the site shows it in title case (major words capitalized, small words like "a", "and", and "the" left lowercase unless they're the first word).
+- `date` is when this version was posted, as YYYY-MM-DD (year-month-day).
+- `x` is the link to the original post on X. You can leave this line out if there isn't one.
+- `order` is just a number to remember the original sequence (01, 02, 03…). It is not shown on the site; it is only used if you switch the stories list back to “newest first” (see the toggles below).
+- Everything below `---` is the fable, copied exactly, including line breaks and the `— — — — —` coda divider if there is one. Typos and all — the site won't "correct" anything.
+
+## Dates and the order of the list
+
+Near the top of `build.py` there are two easy settings. Change one, save the file, then run `python3 build.py`.
+
+- `SHOW_DATES = False` hides the dates on the stories list and on each fable page. The dates stay in the fable files, so nothing is lost. To show them again, change it to `True` and rebuild.
+- `SORT = "alpha"` lists the fables A to Z by title, ignoring a leading “The”, “A”, or “An” (so “The Fox and the Grapes” sits with the F’s, like a library catalogue). To go back to newest-first, change it to `SORT = "newest"`.
+
+## How to add a picture or video
+
+Some fables have a short clip or a picture, shown between the title and the story.
+
+1. Put the file in the `media/` folder. Use a simple name, like `a-man-and-his-horse.mp4` or `the-fox-and-the-grapes.jpg`. Pictures can be `.jpg`, `.png`, or `.webp`. Videos should be `.mp4`.
+2. Open the fable's `.txt` file and add a `media:` line in the header, naming that file:
+
+   ```
+   title: A Man and His Horse
+   date: 2026-12-04
+   x: https://x.com/josefeagon/status/1844381767911997587
+   order: 14
+   media: a-man-and-his-horse.mp4
+   ---
+   ```
+
+3. For a video, you can also drop a still image with the same name (for example `a-man-and-his-horse.jpg`) into `media/`. That's the "poster" — the frame people see before the clip plays.
+4. Run `python3 build.py` from this folder, then refresh your browser.
+
+If a fable has no `media:` line, its page looks like a regular story — no empty box. To take a picture or video off a page, delete the `media:` line (and the file from `media/` if you like) and run `python3 build.py` again.
+
+Videos play on their own, silently, and loop like a short clip. If someone has "reduce motion" turned on in their device settings, the clip won't autoplay; they'll get play controls instead.
+
+## How to add a new fable
+
+1. In the `fables` folder, copy an existing file and rename the copy. Use lowercase and dashes, like `the-crow-and-the-pitcher.txt`.
+2. Open the copy and change the `title`, `date`, `x` link, and `order` (use the next number, for example 68). Then replace the story text below the `---` line. Add a `media:` line if you have a picture or video for it.
+3. Run `python3 build.py` from this folder.
+4. Refresh your browser. The new fable will show up on the stories list automatically.
+
+To take a fable off the site, move its `.txt` file out of `fables/` (or delete it) and run `python3 build.py` again.
+
+## The home page and photos
+
+- The introduction under `whoami` on the home page lives in `index.html`. You can rewrite it there any time. No need to run `build.py` for that — the home page is just that one file.
+- `photos/` is a work-in-progress page for now. When you have pictures you want to show, we can add them the same way stories were added.
+- Apps and blog aren't linked yet. We can add those later; it'll be a short job.
+
+## Changing the look
+
+- **Green → amber:** open `style.css`; at the very top there are two color lines for green and two (commented out) for amber. Swap which pair is commented out.
+- **Turn off the flicker / blinking:** they already switch off automatically for anyone whose device is set to "reduce motion". To remove them for everyone, delete the `animation:` lines in `style.css`.
+- **Font:** the retro font is "VT323", loaded from Google Fonts in each page's `<head>`. If you open the site without internet (or from a saved file), it falls back to a normal monospace font.
+
+## The live website
+
+The site is online at **https://josef-eagon.github.io/**
+
+The files live in the GitHub repository https://github.com/josef-eagon/josef-eagon.github.io
+
+## How updates go live
+
+You don't have to run anything on your computer to update the live site.
+
+1. Open the file you want to change, for example a fable in the `fables/` folder. You can do that on github.com: go to the repository, click the file, then click the pencil icon to edit it. (You can also send the change to the bot and ask it to update the file for you.)
+2. Save the change (GitHub calls this a commit).
+3. The site rebuilds itself. In about a minute, refresh https://josef-eagon.github.io/ and you should see the update.
+
+The stories list and individual story pages are built automatically from the files in `fables/`. You don't need to edit anything in `stories/` or run `python3 build.py` for a change to go live — that's only for previewing on your own computer.

@@ -1,0 +1,442 @@
+#!/usr/bin/env python3
+"""
+build.py — turn the plain-text fables into web pages.
+
+How to use (from this folder):
+    python3 build.py
+
+It reads every .txt file in the fables/ folder and writes:
+    stories/<name>.html   — one page per fable
+    stories/index.html    — a list of all the fables
+
+You don't need to edit the HTML in stories/ by hand. Change a .txt file,
+run this script again, and refresh your browser.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+import sys
+from pathlib import Path
+
+# This script lives in the site folder. All paths are relative to here,
+# so it works no matter which folder you run it from.
+SITE = Path(__file__).resolve().parent
+FABLES_DIR = SITE / "fables"
+STORIES_DIR = SITE / "stories"
+MEDIA_DIR = SITE / "media"
+
+# --- Easy toggles (change these, then run: python3 build.py) ---
+
+# Show dates on the website?  The dates always stay in the fables/*.txt
+# files; this only hides or shows them on the pages.
+#   False — don't display dates (the current setting)
+#   True  — show the date on the stories list and on each fable page
+SHOW_DATES = False
+
+# How to order the stories list:
+#   "alpha"  — A to Z by title, skipping a leading "The", "A", or "An"
+#              (so "The Fox and the Grapes" sits with the F's, like a library)
+#   "newest" — newest date first
+SORT = "alpha"
+
+# The line of em-dashes that separates a fable from its coda (the "oho!" bit).
+# Some files have a trailing space on this line; we still treat it as the divider.
+DIVIDER_TEXT = "— — — — —"
+
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+VIDEO_EXTS = {".mp4", ".webm", ".mov"}
+
+# Small words left lowercase in Chicago-style titles, unless first or last.
+# "That" and pronouns like "His" are capitalized (Chicago / the site's rule).
+SMALL_WORDS = {
+    "a", "an", "the", "and", "but", "or", "for", "nor",
+    "of", "in", "to", "on", "at", "by", "from", "with", "as",
+}
+
+
+def is_divider(line: str) -> bool:
+    return line.strip() == DIVIDER_TEXT
+
+
+def title_case(text: str) -> str:
+    """Chicago-style title case for display on the site.
+
+    This does not change the title: line in the fable's .txt file.
+    """
+    words = text.split()
+    if not words:
+        return text
+    out = []
+    for i, word in enumerate(words):
+        is_end = i == 0 or i == len(words) - 1
+        out.append(_title_case_word(word, capitalize=is_end or word.lower() not in SMALL_WORDS
+                                    and _core_word(word).lower() not in SMALL_WORDS))
+    return " ".join(out)
+
+
+def _core_word(word: str) -> str:
+    """Letters in the word, ignoring surrounding punctuation (but keeping apostrophes)."""
+    return "".join(ch for ch in word if ch.isalnum() or ch in "'’")
+
+
+def _title_case_word(word: str, capitalize: bool) -> str:
+    # Keep leading/trailing punctuation (quotes, etc.) in place.
+    start = 0
+    end = len(word)
+    while start < end and not (word[start].isalnum() or word[start] in "'’"):
+        start += 1
+    while end > start and not (word[end - 1].isalnum() or word[end - 1] in "'’"):
+        end -= 1
+    core = word[start:end]
+    if not core:
+        return word
+    if capitalize:
+        # Uppercase the first letter; leave the rest as written (Zeus, Aphrodite, Donkey’s).
+        new_core = core[0].upper() + core[1:]
+    else:
+        new_core = core.lower()
+    return word[:start] + new_core + word[end:]
+
+
+def read_fable(path: Path) -> dict:
+    """Read one fables/<slug>.txt file and return a dictionary of its parts."""
+    raw = path.read_text(encoding="utf-8")
+    raw = raw.replace("\r\n", "\n").replace("\r", "\n")
+
+    if "\n---\n" not in raw:
+        raise SystemExit(
+            f"Hmm, {path.name} is missing the '---' line that separates "
+            f"the header from the story. Open the file and compare it to "
+            f"the others in the fables folder."
+        )
+
+    header_text, body = raw.split("\n---\n", 1)
+    body = body.rstrip("\n")
+
+    meta = {}
+    for line in header_text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if ":" not in line:
+            raise SystemExit(
+                f"In {path.name}, this header line doesn't look right:\n"
+                f"    {line}\n"
+                f"Each header line should be like:  title: The Fox and the Grapes"
+            )
+        key, value = line.split(":", 1)
+        meta[key.strip().lower()] = value.strip()
+
+    title = meta.get("title")
+    date = meta.get("date")
+    if not title or not body.strip():
+        raise SystemExit(f"{path.name} needs at least a title: and some story text.")
+    if not date:
+        raise SystemExit(f"{path.name} is missing a date: line (use YYYY-MM-DD, like 2026-06-30).")
+
+    order_raw = meta.get("order", "999")
+    try:
+        order = int(order_raw)
+    except ValueError:
+        raise SystemExit(f"{path.name} has a non-numeric order: {order_raw!r}")
+
+    media_name = meta.get("media", "")
+    media_path = None
+    if media_name:
+        # Only a filename is allowed, so the file always comes from media/.
+        if Path(media_name).name != media_name or "/" in media_name or "\\" in media_name:
+            raise SystemExit(
+                f"In {path.name}, media: should be just a filename in the media/ "
+                f"folder, like:  media: a-man-and-his-horse.mp4"
+            )
+        media_path = MEDIA_DIR / media_name
+
+    return {
+        "slug": path.stem,
+        "title": title,
+        "display_title": title_case(title),
+        "date": date,
+        "x": meta.get("x", ""),
+        "order": order,
+        "body": body,
+        "media_name": media_name,
+        "media_path": media_path,
+        "path": path,
+    }
+
+
+def find_poster(media_path: Path) -> Path | None:
+    """For a video, look for a still image with the same name (e.g. name.jpg)."""
+    for ext in (".jpg", ".jpeg", ".png", ".webp"):
+        candidate = media_path.with_suffix(ext)
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def render_media(fable: dict) -> str:
+    """HTML for the optional picture or video, or an empty string if there isn't one."""
+    media_path = fable["media_path"]
+    if not media_path:
+        return ""
+    if not media_path.is_file():
+        print(
+            f"Warning: {fable['path'].name} lists media: {fable['media_name']}, "
+            f"but I can't find site/media/{fable['media_name']}. Skipping it.",
+            file=sys.stderr,
+        )
+        return ""
+
+    ext = media_path.suffix.lower()
+    src = html.escape(f"../media/{media_path.name}", quote=True)
+    alt = html.escape(fable["display_title"], quote=True)
+
+    if ext in IMAGE_EXTS:
+        inner = f'<img src="{src}" alt="{alt}">'
+    elif ext in VIDEO_EXTS:
+        poster_attr = ""
+        poster = find_poster(media_path)
+        if poster:
+            poster_src = html.escape(f"../media/{poster.name}", quote=True)
+            poster_attr = f' poster="{poster_src}"'
+        # Autoplay, muted, looping, no controls — like a short looping clip.
+        # script.js turns autoplay off and shows controls when the visitor
+        # has "reduce motion" turned on.
+        inner = (
+            f'<video autoplay muted loop playsinline preload="metadata"'
+            f'{poster_attr}>\n'
+            f'      <source src="{src}" type="video/mp4">\n'
+            f'    </video>'
+        )
+    else:
+        print(
+            f"Warning: {fable['path'].name} has media: {fable['media_name']}, "
+            f"but I don't recognize that file type. Use a picture "
+            f"(.jpg, .png, .webp) or a video (.mp4, .webm).",
+            file=sys.stderr,
+        )
+        return ""
+
+    return f'    <figure class="media">\n    {inner}\n    </figure>\n'
+
+
+def load_fables() -> list[dict]:
+    if not FABLES_DIR.is_dir():
+        raise SystemExit(f"Can't find the fables folder at {FABLES_DIR}")
+
+    files = sorted(p for p in FABLES_DIR.glob("*.txt") if p.is_file())
+    if not files:
+        raise SystemExit(f"No .txt files found in {FABLES_DIR}")
+
+    fables = [read_fable(p) for p in files]
+    sort_fables(fables)
+    return fables
+
+
+def sort_title_key(fable: dict) -> tuple:
+    """Alphabetical key that ignores a leading The / A / An."""
+    title = fable["display_title"]
+    stripped = re.sub(r"^(the|a|an)\s+", "", title, flags=re.IGNORECASE)
+    return (stripped.casefold(), title.casefold())
+
+
+def sort_fables(fables: list[dict]) -> None:
+    mode = SORT.strip().lower()
+    if mode == "alpha":
+        fables.sort(key=sort_title_key)
+    elif mode == "newest":
+        # Newest date first; if two share a date, higher order: number first.
+        fables.sort(key=lambda f: (f["date"], f["order"]), reverse=True)
+    else:
+        raise SystemExit(
+            f"SORT should be 'alpha' or 'newest', not {SORT!r}. "
+            f"Open build.py and check the toggle at the top."
+        )
+
+
+def paragraphs(lines: list[str]) -> list[list[str]]:
+    """Split lines into paragraphs. A blank (or whitespace-only) line starts a new one."""
+    paras: list[list[str]] = []
+    current: list[str] = []
+    for line in lines:
+        if line.strip() == "":
+            if current:
+                paras.append(current)
+                current = []
+        else:
+            current.append(line)
+    if current:
+        paras.append(current)
+    return paras
+
+
+def render_paragraphs(lines: list[str]) -> str:
+    chunks = []
+    for para in paragraphs(lines):
+        # Lines that follow each other with no blank line in between
+        # (verse, or a two-line coda) keep their line breaks.
+        inner = "<br>\n".join(html.escape(line) for line in para)
+        chunks.append(f"<p>{inner}</p>")
+    return "\n".join(chunks)
+
+
+def render_body(body: str) -> str:
+    """Turn the story text into HTML, styling the divider and coda when present."""
+    lines = body.split("\n")
+    div_index = next((i for i, line in enumerate(lines) if is_divider(line)), None)
+
+    parts = []
+    if div_index is None:
+        parts.append(render_paragraphs(lines))
+    else:
+        main = lines[:div_index]
+        divider_line = lines[div_index]
+        coda = lines[div_index + 1:]
+        if main:
+            parts.append(render_paragraphs(main))
+        parts.append(f'<p class="divider">{html.escape(divider_line)}</p>')
+        coda_html = render_paragraphs(coda)
+        if coda_html:
+            parts.append(f'<div class="coda">\n{coda_html}\n</div>')
+    return "\n".join(parts)
+
+
+def page_shell(title: str, body: str, extra_script: bool = False) -> str:
+    """The shared HTML wrapper for every page in stories/."""
+    title_esc = html.escape(title)
+    script = '  <script src="../script.js"></script>\n' if extra_script else ""
+    return f"""<!DOCTYPE html>
+<!-- Generated by build.py from the files in fables/. Don't edit this file by hand;
+     change the .txt file and run:  python3 build.py -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title_esc} &mdash; josef@portfolio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="screen">
+{body}
+  </main>
+{script}</body>
+</html>
+"""
+
+
+def meta_line(fable: dict) -> str:
+    """The dim line under the title: date and/or the link to the original post.
+
+    When SHOW_DATES is False, the date is omitted and the X link (if any)
+    is shown on its own, with no leftover dot or 'written' label.
+    """
+    parts = []
+    if SHOW_DATES:
+        parts.append("written " + html.escape(fable["date"]))
+    if fable["x"]:
+        url = html.escape(fable["x"], quote=True)
+        parts.append(f'<a href="{url}">original post on X</a>')
+    if not parts:
+        return ""
+    return '<p class="dim">' + " &middot; ".join(parts) + "</p>"
+
+
+def story_page(fable: dict) -> str:
+    slug = html.escape(fable["slug"])
+    title = html.escape(fable["display_title"])
+    date_line = meta_line(fable)
+
+    media_html = render_media(fable)
+
+    body_html = render_body(fable["body"])
+    padded = []
+    for line in body_html.split("\n"):
+        padded.append(("    " + line) if line else line)
+    body_html = "\n".join(padded)
+
+    # The "cat filename.txt" line is just terminal decoration; it isn't a link.
+    inner = f"""    <p><span class="prompt">josef@portfolio:~/stories$</span> cat {slug}.txt</p>
+
+    <h1>{title}</h1>
+    {date_line}
+
+{media_html}{body_html}
+
+    <p><a href="index.html">&larr; All stories</a> &nbsp; <a href="../index.html">&larr; Home</a></p>"""
+    has_video = bool(
+        fable["media_path"]
+        and fable["media_path"].is_file()
+        and fable["media_path"].suffix.lower() in VIDEO_EXTS
+    )
+    return page_shell(fable["display_title"], inner, extra_script=has_video)
+
+
+def index_page(fables: list[dict]) -> str:
+    items = []
+    for f in fables:
+        href = html.escape(f"{f['slug']}.html", quote=True)
+        name = html.escape(f["display_title"])
+        if SHOW_DATES:
+            date = html.escape(f["date"])
+            items.append(
+                f'      <li><a href="{href}">{name}</a> <span class="dim">{date}</span></li>'
+            )
+        else:
+            items.append(f'      <li><a href="{href}">{name}</a></li>')
+    menu = "\n".join(items)
+
+    inner = f"""    <p><span class="prompt">josef@portfolio:~/stories$</span> ls</p>
+
+    <ul class="menu">
+{menu}
+    </ul>
+
+    <p><span class="prompt">josef@portfolio:~/stories$</span> <span class="cursor"></span></p>
+
+    <p><a href="../index.html">&larr; Home</a></p>"""
+    return page_shell("Stories", inner)
+
+
+def write(path: Path, content: str) -> None:
+    if not content.endswith("\n"):
+        content += "\n"
+    path.write_text(content, encoding="utf-8")
+
+
+def build() -> int:
+    fables = load_fables()
+    STORIES_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Remove old generated story pages so a renamed or deleted fable
+    # doesn't leave a leftover page behind. index.html is rewritten below.
+    keep = {f"{f['slug']}.html" for f in fables}
+    keep.add("index.html")
+    removed = []
+    for old in STORIES_DIR.glob("*.html"):
+        if old.name not in keep:
+            old.unlink()
+            removed.append(old.name)
+
+    for fable in fables:
+        write(STORIES_DIR / f"{fable['slug']}.html", story_page(fable))
+
+    write(STORIES_DIR / "index.html", index_page(fables))
+
+    dates_label = "shown" if SHOW_DATES else "hidden"
+    sort_label = (
+        "alphabetical (ignoring The/A/An)" if SORT.strip().lower() == "alpha"
+        else "newest first"
+    )
+    print(f"Built {len(fables)} story pages plus stories/index.html.")
+    print(f"Dates: {dates_label}.  Sort: {sort_label}.")
+    if removed:
+        print("Removed leftover pages: " + ", ".join(removed))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(build())

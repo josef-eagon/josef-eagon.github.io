@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- index.html — the HOME page. This is what people see first. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Makes the page fit phone screens properly -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>josef@portfolio</title>
+  <!-- Load the retro "VT323" font from Google Fonts (falls back to a normal monospace font if offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap">
+  <!-- All the styling lives in one file -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="screen">
+
+    <!-- A fake "boot message", like an old computer starting up -->
+    <p class="dim">PORTFOLIO-OS v1.0 &mdash; READY.</p>
+
+    <!-- The first "command" and its answer. The prompt is just decoration. -->
+    <p><span class="prompt">josef@portfolio:~$</span> whoami</p>
+    <p class="typewriter">My name is Josef, and people call me a mighty and powerful wizard. This is my portfolio of things.</p>
+
+    <!-- The second "command": a list of the site's sections -->
+    <p><span class="prompt">josef@portfolio:~$</span> ls</p>
+    <ul class="menu">
+      <li><a href="stories/index.html">Stories</a> <span class="dim">&mdash; fables and short stories</span></li>
+      <li><a href="photos/index.html">Photos</a> <span class="dim">(work in progress)</span></li>
+    </ul>
+
+    <p><span class="prompt">josef@portfolio:~$</span> cat contact.txt</p>
+    <p><a href="https://x.com/josefeagon">Josef on X</a></p>
+
+    <!-- An empty prompt with a blinking cursor, waiting for the next "command" -->
+    <p><span class="prompt">josef@portfolio:~$</span> <span class="cursor"></span></p>
+
+  </main>
+
+  <!-- Optional: the typing effect. Safe to delete. -->
+  <script src="script.js"></script>
+</body>
+</html>
