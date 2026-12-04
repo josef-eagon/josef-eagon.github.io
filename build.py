@@ -615,6 +615,28 @@ def load_graded() -> list[dict]:
     return cards
 
 
+SPECIES_PREFIXES = ("radiant ", "dark ", "light ", "shining ")
+SPECIES_SUFFIXES = (" ex", " gx", " v", " vmax", " vstar", " holo", " lv.x", " star")
+
+
+def species_of(line: str) -> str:
+    """'Misty's Psyduck, Destined Rivals' -> 'psyduck' (used to count unique Pokémon)."""
+    name = line.split(",", 1)[0].strip().lower()
+    if "'s " in name:              # trainer's Pokémon, e.g. Misty's Psyduck
+        name = name.split("'s ", 1)[1]
+    for p in SPECIES_PREFIXES:
+        if name.startswith(p):
+            name = name[len(p):]
+    changed = True
+    while changed:
+        changed = False
+        for suf in SPECIES_SUFFIXES:
+            if name.endswith(suf):
+                name = name[: -len(suf)].strip()
+                changed = True
+    return name
+
+
 def load_151() -> list[str]:
     if not ORIGINAL_151_FILE.is_file():
         return []
@@ -698,7 +720,7 @@ def pokemon_page(graded: list[dict], owned: list[str]) -> str:
         "    <h2>Graded</h2>\n"
         f"{g}\n"
         f"    <p>{P} cat original-151.txt</p>\n"
-        f'    <h2>Original 151 <span class="dim">&mdash; {len(owned)}/151</span></h2>\n'
+        f'    <h2>Original 151 <span class="dim">&mdash; {len({species_of(x) for x in owned})}/151</span></h2>\n'
         f"{o}\n"
         f'    <p>{P} <span class="cursor"></span></p>\n'
         "\n"
@@ -774,7 +796,7 @@ def build() -> int:
     write(COLLECTIBLES_DIR / "index.html", collectibles_page())
     write(POKEMON_DIR / "index.html", pokemon_page(graded, owned))
     write(CONTACT_DIR / "index.html", contact_page())
-    print(f"Built collectibles/ with {len(graded)} graded card(s) and {len(owned)}/151 owned.")
+    print(f"Built collectibles/ with {len(graded)} graded card(s) and {len({species_of(x) for x in owned})}/151 owned.")
     return 0
 
 

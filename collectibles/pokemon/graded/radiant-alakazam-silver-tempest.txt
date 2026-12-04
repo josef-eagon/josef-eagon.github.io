@@ -1,0 +1,9 @@
+order: 01
+name: Radiant Alakazam
+year: 2022
+set: Sword & Shield Silver Tempest
+number: 059
+variety: 
+grade: 10 GEM MT
+image: radiant-alakazam-silver-tempest.jpg
+---

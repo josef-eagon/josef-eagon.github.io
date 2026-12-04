@@ -1,4 +1,4 @@
-order: 06
+order: 10
 name: Hitmonchan Holo
 year: 1999
 set: Base Set

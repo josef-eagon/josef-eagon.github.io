@@ -1,4 +1,4 @@
-order: 01
+order: 02
 name: Magmar
 year: 1999
 set: Fossil

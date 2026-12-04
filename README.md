@@ -211,7 +211,7 @@ Charizard, Base Set
 Pikachu, Jungle
 ```
 
-Lines starting with `#` are notes and don't appear on the site. The page counts the lines and shows something like `2/151`. While the list is empty, it shows a friendly "just getting started" note.
+Lines starting with `#` are notes and don't appear on the site. The page shows how many *different* Pokémon you have, like `2/151`. It uses the name before the comma and ignores extras like "Radiant", "Misty's", "ex", or "Holo", so "Mew ex" and "Mew" count as one Pokémon. Listing a second Charizard card won't raise the count. While the list is empty, it shows a friendly "just getting started" note.
 
 ### Adding another kind of collectible later
 

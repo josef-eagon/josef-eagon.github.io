@@ -1,0 +1,9 @@
+order: 03
+name: Tangela
+year: 2016
+set: Japanese XY Cruel Traitor
+number: 001
+variety: 1st Edition
+grade: 9 MINT
+image: tangela-cruel-traitor.jpg
+---

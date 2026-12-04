@@ -1,0 +1,9 @@
+order: 11
+name: Machoke, Reverse Foil
+year: 2016
+set: XY Evolutions
+number: 58
+variety: 
+grade: 8 NM-MT
+image: machoke-xy-evolutions.jpg
+---

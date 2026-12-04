@@ -1,0 +1,9 @@
+order: 08
+name: Raichu
+year: 2026
+set: Ascended Heroes
+number: 056
+variety: Poké Ball Reverse Holo
+grade: 9 MINT
+image: raichu-ascended-heroes.jpg
+---

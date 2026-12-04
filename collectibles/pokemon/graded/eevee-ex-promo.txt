@@ -1,0 +1,9 @@
+order: 06
+name: Eevee ex
+year: 2025
+set: Scarlet & Violet Black Star Promos
+number: 174
+variety: Prismatic Evolutions Super-Premium Collection
+grade: 9 MINT
+image: eevee-ex-promo.jpg
+---
