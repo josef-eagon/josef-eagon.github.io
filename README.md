@@ -25,6 +25,9 @@ site/
 ├── photos/
 │   ├── cards/          ← one text file per photo (this is what you edit)
 │   └── index.html      ← the photo grid (built by build.py; don't edit by hand)
+├── apps/
+│   ├── apps.txt        ← the list of apps (this is what you edit)
+│   └── index.html      ← the Apps page (built by build.py; don't edit by hand)
 └── README.md           ← this file
 ```
 
@@ -151,7 +154,7 @@ On github.com you can edit a card file with the pencil icon, commit the change, 
 ## The home page
 
 - The introduction under `whoami` on the home page lives in `index.html`. You can rewrite it there any time. No need to run `build.py` for that — the home page is just that one file.
-- Apps and blog aren't linked yet. We can add those later; it'll be a short job.
+- The blog isn't linked yet. We can add it later; it'll be a short job.
 
 ## Changing the look
 
@@ -227,3 +230,21 @@ More ways to reach me coming soon.
 ```
 
 A line without a `|` shows as a small note. Lines starting with `#` are notes to yourself. Run `python3 build.py` after editing. (There's deliberately no email address on the site for now.)
+
+## Apps page
+
+The Apps page is where links to the apps and games you build will go. It's built from `apps/apps.txt`. Each line is one app, written as the name, the link, and a one-line description, separated by `|`:
+
+```
+Oregon Trail | oregon-trail/index.html | A journey west, with a few detours.
+```
+
+**To add an app:**
+
+1. Open `apps/apps.txt`.
+2. Add a new line at the bottom, like the example above. The order of the lines is the order on the page.
+3. The link can be a full web address (starting with `https://`) or a folder on this site, like `oregon-trail/index.html`, if the app lives here.
+4. The description is optional. You can stop after the link if you don't want one.
+5. Save, then run `python3 build.py` from this folder, and refresh your browser. (On github.com, just edit the file with the pencil icon and commit; the live site rebuilds itself.)
+
+Lines starting with `#` are notes to yourself and don't show on the page. While the file has no apps, the page says "No apps yet. First one loading...". To take an app off the page, delete its line (or put a `#` in front of it) and rebuild.

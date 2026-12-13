@@ -1,0 +1,8 @@
+# Apps on the Apps page. One app per line, written like this:
+#   Name | link | one-line description
+# Lines starting with # are notes to yourself and don't show on the site.
+# The order of the lines is the order on the page.
+# The description can be left off if you don't want one.
+#
+# Example (remove the # at the start to use it):
+# Oregon Trail | oregon-trail/index.html | A journey west, with a few detours.

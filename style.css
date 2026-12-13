@@ -318,3 +318,16 @@ body::after {
 .slab-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .grade { font-size: 1.3rem; }
 @media (max-width: 800px) { .slab-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* --- Apps page --- */
+.app-list { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; }
+.app-card {
+  border: 1px solid var(--phosphor-dim);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--phosphor) 30%, transparent);
+  padding: 0.6rem 0.9rem;
+  margin: 0 0 1rem;
+}
+.app-card p { margin: 0; }
+.app-card .app-name { font-size: 1.15em; }
+.app-card .app-name::before { content: "> "; color: var(--phosphor-dim); }
+.apps-empty p { margin: 0; }

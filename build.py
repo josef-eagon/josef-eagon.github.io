@@ -39,6 +39,8 @@ ORIGINAL_151_FILE = POKEMON_DIR / "151.txt"
 CARD_MEDIA_DIR = MEDIA_DIR / "cards"
 CONTACT_DIR = SITE / "contact"
 CONTACT_FILE = CONTACT_DIR / "contact.txt"
+APPS_DIR = SITE / "apps"
+APPS_FILE = APPS_DIR / "apps.txt"
 
 # --- Easy toggles (change these, then run: python3 build.py) ---
 
@@ -751,6 +753,69 @@ def contact_page() -> str:
     return page_shell("Contact", inner)
 
 
+
+# --- Apps -----------------------------------------------------------------
+
+def safe_link(url: str) -> bool:
+    """Allow web links and simple relative paths; refuse things like javascript:."""
+    low = url.strip().lower()
+    if low.startswith(("http://", "https://", "mailto:")):
+        return True
+    return ":" not in low.split("/", 1)[0] or low.startswith(("#", "/"))
+
+
+def load_apps() -> list[dict]:
+    """apps/apps.txt: one app per line as 'Name | link | one-line description'."""
+    if not APPS_FILE.is_file():
+        return []
+    apps = []
+    for n, line in enumerate(APPS_FILE.read_text(encoding="utf-8").splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [x.strip() for x in line.split("|", 2)]
+        name = parts[0]
+        link = parts[1] if len(parts) > 1 else ""
+        desc = parts[2] if len(parts) > 2 else ""
+        if not name:
+            print(f"Warning: apps/apps.txt line {n} has no name. Skipping it.", file=sys.stderr)
+            continue
+        if link and not safe_link(link):
+            print(f"Warning: apps/apps.txt line {n} has a link I won't use: {link!r}. "
+                  "Showing the name without a link.", file=sys.stderr)
+            link = ""
+        if not link:
+            print(f"Warning: apps/apps.txt line {n} ({name}) has no link.", file=sys.stderr)
+        apps.append({"name": name, "link": link, "desc": desc})
+    return apps
+
+
+def apps_page(apps: list[dict]) -> str:
+    P = '<span class="prompt">josef@portfolio:~/apps$</span>'
+    if apps:
+        items = []
+        for a in apps:
+            name = html.escape(a["name"])
+            if a["link"]:
+                head = f'<a href="{html.escape(a["link"], quote=True)}">{name}</a>'
+            else:
+                head = name
+            desc = f'\n        <p class="app-desc dim">{html.escape(a["desc"])}</p>' if a["desc"] else ""
+            items.append(f'      <li class="app-card">\n        <p class="app-name">{head}</p>{desc}\n      </li>')
+        body = '    <ul class="app-list">\n' + "\n".join(items) + "\n    </ul>\n"
+    else:
+        body = ('    <div class="placeholder apps-empty">\n'
+                '      <p>No apps yet. First one loading...</p>\n'
+                "    </div>\n")
+    inner = (
+        f"    <p>{P} ls</p>\n"
+        f"{body}\n"
+        f'    <p>{P} <span class="cursor"></span></p>\n'
+        "\n"
+        '    <p><a href="../index.html">&larr; Home</a></p>'
+    )
+    return page_shell("Apps", inner)
+
 def write(path: Path, content: str) -> None:
     if not content.endswith("\n"):
         content += "\n"
@@ -796,6 +861,10 @@ def build() -> int:
     write(COLLECTIBLES_DIR / "index.html", collectibles_page())
     write(POKEMON_DIR / "index.html", pokemon_page(graded, owned))
     write(CONTACT_DIR / "index.html", contact_page())
+    apps = load_apps()
+    APPS_DIR.mkdir(parents=True, exist_ok=True)
+    write(APPS_DIR / "index.html", apps_page(apps))
+    print(f"Built apps/index.html with {len(apps)} app(s).")
     print(f"Built collectibles/ with {len(graded)} graded card(s) and {len({species_of(x) for x in owned})}/151 owned.")
     return 0
 
