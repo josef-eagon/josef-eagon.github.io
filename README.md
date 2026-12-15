@@ -248,3 +248,5 @@ Oregon Trail | oregon-trail/index.html | A journey west, with a few detours.
 5. Save, then run `python3 build.py` from this folder, and refresh your browser. (On github.com, just edit the file with the pencil icon and commit; the live site rebuilds itself.)
 
 Lines starting with `#` are notes to yourself and don't show on the page. While the file has no apps, the page says "No apps yet. First one loading...". To take an app off the page, delete its line (or put a `#` in front of it) and rebuild.
+
+Fable Quest lives in `apps/fable-quest/` on this site. Each app gets its own folder under `apps/`. The publishing step on GitHub only copies folders it is told about, so when you add a new app folder, add a `cp -r apps/<folder> _site/apps/` line to `.github/workflows/deploy.yml` too (next to the Fable Quest line), or the app's link will show a "404 not found" page.

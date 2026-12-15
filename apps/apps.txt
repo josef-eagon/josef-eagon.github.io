@@ -6,3 +6,4 @@
 #
 # Example (remove the # at the start to use it):
 # Oregon Trail | oregon-trail/index.html | A journey west, with a few detours.
+Fable Quest | fable-quest/ | A 10-day pixel-art journey where you step into Josef's fables and learn their lessons.

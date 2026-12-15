@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fable Quest</title>
+  <meta name="description" content="Fable Quest: a small pixel-art journey game built from fables by @josefeagon.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Small link back to the Apps page (one folder up). -->
+  <div id="topbar"><a href="../">&larr; Apps</a></div>
+
+  <!-- p5.js puts the game canvas inside this element. -->
+  <main id="game"></main>
+
+  <noscript><p class="nojs">This game needs JavaScript turned on.</p></noscript>
+
+  <!-- Order matters:
+       1. the p5 library
+       2. story.js   = all the words and numbers (fables, encounters, companions)
+       3. sprites.js = the pixel art
+       4. pixel.js   = the pixel screen, backdrops and the "stage" for fable scenes
+       5. sketch.js  = the game rules and screens -->
+  <script src="lib/p5.min.js"></script>
+  <script src="story.js"></script>
+  <script src="sprites.js"></script>
+  <script src="pixel.js"></script>
+  <script src="sketch.js"></script>
+</body>
+</html>

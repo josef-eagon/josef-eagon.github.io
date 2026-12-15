@@ -1,0 +1,66 @@
+/* Page styling: green phosphor on black, VT323 font, CRT effects. */
+
+/* Load the font from our own folder (no internet needed). */
+@font-face {
+  font-family: "VT323";
+  src: url("assets/fonts/VT323-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: #020603;
+  color: #33ff66;
+  font-family: "VT323", monospace;
+  overflow: hidden;            /* the canvas always fits the window, so no scrolling */
+  overscroll-behavior: none;
+}
+
+#topbar {
+  height: 30px;
+  line-height: 30px;
+  padding: 0 12px;
+  font-size: 22px;
+  text-shadow: 0 0 4px rgba(51, 255, 102, 0.55);   /* soft phosphor glow */
+}
+#topbar a {
+  color: #33ff66;
+  text-decoration: none;
+}
+#topbar a:hover, #topbar a:focus { text-decoration: underline; }
+
+#game {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+canvas {
+  display: block;
+  touch-action: none;          /* taps go to the game, not to page scrolling/zooming */
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  /* Keep enlarged pixels crisp and square instead of blurred. */
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.nojs { padding: 16px; font-size: 24px; }
+
+/* CRT effects, drawn on top of everything.
+   pointer-events: none means it never blocks taps.
+   - scanlines: thin dark lines every 3 pixels
+   - vignette:  edges of the "screen" are a bit darker
+   - glow:      a faint green light in the middle of the screen */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0,0,0,0.28) 0, rgba(0,0,0,0.28) 1px, transparent 1px, transparent 3px),
+    radial-gradient(ellipse at center, rgba(51,255,102,0.05) 0%, transparent 55%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+}

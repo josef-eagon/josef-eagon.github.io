@@ -1,0 +1,216 @@
+# Fable Quest (version 2)
+
+A small pixel-art journey game built from Josef Eagon's fables (@josefeagon).
+The Traveler sets out on a 10-day quest to find the stories that go untold.
+Every fable you meet is a little scene where **you, the Traveler, take part** and
+make a choice. Make the **wise choice** and you **learn** the fable: it goes into your
+**Journal** with its lesson, and **companions** it unlocks can join later journeys.
+Make a different choice and the story plays out the cautionary way; you've only
+**seen** it, and it can come back so you can try again.
+
+It's made with [p5.js](https://p5js.org) and runs entirely in the browser,
+so it works on a static site like GitHub Pages: no server, no accounts, and
+no internet calls. Mouse, keyboard (number keys and Enter) and phone taps all work.
+
+## Run it on your computer
+
+Browsers won't load some files if you double-click `index.html`, so use a tiny
+local web server:
+
+1. Open a terminal in this folder (`apps/fable-quest`).
+2. Run: `python3 -m http.server 8000`
+3. Open <http://localhost:8000> in your browser.
+4. Stop the server any time with Ctrl+C.
+
+After you edit a file, refresh the page. If you don't see your change, do a hard
+refresh (Ctrl+Shift+R, or Cmd+Shift+R on a Mac).
+
+## How a journey works
+
+1. **Title screen.** Begin a journey, or open the Journal.
+2. **Name the Traveler.** Keep the name, type a new one, or roll a random one.
+3. **Choose companions.** The first journey is always alone. After that you can
+   bring up to **3** companions you've unlocked, but **some won't travel together**
+   (Hare and Tortoise, Fox and Crow). Tap a blocked one and the game tells you why.
+4. **10 days, 2 per land:** Grassland, Desert, River, Ocean, Mountain.
+   Each day has exactly **3 encounters**. Roughly **4 to 6** of a journey's 30
+   encounters are fable scenes (the Hare and the Tortoise is always one). The rest
+   are everyday things: berries, mushrooms, herbs, fishing, and a lot of
+   *risky choices* (wasp nests, rickety bridges, thin ice, jellyfish...).
+5. **Camp** at the end of days 1 to 9. You get **ONE action** a night: Hearty meal,
+   Rest by the fire, First aid, or Forage nearby. Then everyone eats supper
+   (1 food each). Anyone sick or injured who wasn't treated loses health overnight.
+6. **The end.** After day 10 you reach the mountaintop. If the Traveler's health
+   hits 0 earlier, the journey is cut short (companions who run out of health just
+   go home to rest). The summary lists each story as **LEARNED** or **seen**.
+
+### Seen vs learned
+
+Every fable has 3 choices and exactly one is the **wise choice** (`wise: true` in
+`story.js`), the one that matches the fable's lesson. The buttons are shuffled every
+time, and the wise one is never in the same spot twice in a row.
+
+- Pick the wise choice: the fable is **LEARNED**. You see its moral, get the better
+  outcome, and any companion it unlocks becomes available for future journeys.
+- Pick anything else: the story usually plays out like the fable's cautionary ending.
+  The fable is **seen** only. In the Journal it shows how it ended, which can help you
+  choose better next time. Fables you haven't learned are more likely to come back.
+- The Tortoise's redo also works on a wrong fable choice.
+- Companions are unlocked by **learning** fables (version 1 unlocked them by just seeing
+  them). Companions already unlocked in an old save stay unlocked.
+
+**The Hare and the Tortoise shows up on every journey**, somewhere in the Grassland.
+Some companions also guarantee a fable when they come along (the Tortoise always
+meets the Eagle and the Crow, for example).
+
+## Which file do I edit?
+
+| File | What's in it | Edit it? |
+| --- | --- | --- |
+| `story.js` | All the words and numbers: settings, biomes, companions, fables, everyday encounters | **Yes, this is the main one** |
+| `sprites.js` | The pixel art, drawn with text characters | Yes, to draw new characters |
+| `pixel.js` | Draws the backdrops and runs the "stage" that animates fable scenes | Only to change how lands look |
+| `sketch.js` | The rules and screens (the engine) | Rarely |
+| `style.css`, `index.html` | The page around the game | Rarely |
+| `lib/p5.min.js`, `assets/fonts/` | The p5 library and the VT323 font, stored here so it works offline | No |
+
+## How to add a new fable scene
+
+Open `story.js` and find the `FABLES` list. Each fable is one block between
+`{ ... },`. The easiest way is to copy an existing fable and change it.
+
+```js
+{ id: "the-two-frogs", title: "The Two Frogs", biome: "desert",
+  weight: 2,
+  moral: "Look before you leap.",
+  ending: "\"And what if this dries up?\"",
+  stage: { actors: [
+    { sprite: "well", path: [[0, 50]] },
+    { sprite: "frog", path: [[0, 30], [2, 40]] },
+    { sprite: "band", path: [[0, 10], [2, 20]] }
+  ] },
+  text: "Two Frogs have found a deep well, and so have you. One is about to jump in.",
+  choices: [
+    { label: "Climb down for a soak", text: "Lovely, but a long climb out.", effects: { allHealth: 2 } },
+    { label: "Lower your water skin on a rope first", wise: true,
+      text: "Cold water, and you never left the surface.", effects: { allHealth: 6 } },
+    { label: "Give up and walk on thirsty", text: "A dry afternoon.", effects: { allHealth: -4 } }
+  ] },
+```
+
+What the parts mean:
+
+- **id**: a short unique name (use the fable's folder name from your archive).
+- **biome**: `"grassland"`, `"desert"`, `"river"`, `"ocean"` or `"mountain"`.
+- **weight**: how often it comes up compared to others (bigger = more often).
+- **moral**: the lesson, shown in the Journal once the fable is **learned**.
+- **ending**: how the fable ends (a short quote or line), shown in the Journal once it's **seen**.
+- **text**: what the player reads. Write it so the Traveler is *in* the story.
+- **choices**: exactly 3, and exactly ONE with `wise: true` (the one that matches the
+  lesson). The order is shuffled in the game. The top of `story.js` lists every effect
+  you can use (food, first aid, health, sick, injured, cure...).
+- Optional extras: `unlocks: "ant"` (learning it unlocks a companion), `always: true`
+  (appears every journey), `rescue: true` on a choice (counts as stepping in to help,
+  and puts a \* next to the story in the Journal), `risk` on a choice (a chance it goes
+  badly), `danger: true` (the Fox can get you out of it), and `companionLines`
+  (an extra sentence if that companion is in your band).
+
+### The stage (the little pixel scene)
+
+A stage is a list of **actors**. Each actor is a sprite moving along a **path**:
+
+```js
+{ sprite: "hare", path: [[0, 10], [1.5, 55], [4, 55]] }
+```
+
+Each point is `[seconds, x, lift]`:
+- **x** goes from 0 (left edge) to 100 (right edge).
+- **lift** is how many pixels above the ground (leave it out for 0; use a negative
+  number to sink into the river). Keep it under about 20.
+
+So that hare starts at the left, dashes to the middle by 1.5 seconds, then stays.
+Extra options: `flip: true` (face left), `turnAt: 3` (turn around at 3 s),
+`anim: true` (keep animating while standing still), `show: [1, 4]` (only visible
+from 1 s to 4 s), `swap: { from, to, sprite }` (switch pictures for a while, like the
+napping hare), and `above: { from, to, sprite }` (float something above them, like "zzz").
+The special sprite `"band"` draws your Traveler and companions.
+Put `loop: 8` on the stage to replay every 8 seconds, and `props: false` to hide the
+background trees.
+
+**Tip:** while testing a new scene, you can jump straight to it. Open the browser's
+developer console (F12) on the game page and type:
+
+```js
+newRun("Test", []); run.plan[0][0] = { kind: "fable", id: "the-two-frogs" }; startEncounter();
+```
+
+## How to draw a new character
+
+Open `sprites.js`, copy a block like the `frog`, give it a new name, and redraw it.
+Each character in the text is one pixel: `.` is see-through, `0` black, `1` dark green,
+`2` mid green, `3` bright green, `4` pale. Every row in a sprite must be the same
+length (the game prints a warning in the console if not). Two pictures in a row make
+a two-frame animation. Characters should face right; the game can mirror them.
+
+## Companions
+
+Companions are listed in `COMPANIONS` in `story.js` (name, sprite, perk text, and an
+optional `meets` fable that is guaranteed when they come along). A fable unlocks a
+companion with `unlocks: "id"` (you must *learn* it).
+
+**Who won't travel together:** give a companion `rivals: ["hare"]` (and an optional
+`rivalNote` joke). It works both ways, so you only need to list a pair once.
+
+**Bonus camp actions (a hook for a future perk):** add `campActionBonus: 1` to a companion
+and the band gets one extra camp action each night while they're along. Nobody uses it yet. The perk *descriptions* are just text, but what each
+perk actually *does* lives in `sketch.js` (search for the companion's id, like
+`hasCompanion("crane")`). Adding a brand-new kind of perk means a small change there.
+
+In this version:
+
+| Companion | Unlocked by | Perk |
+| --- | --- | --- |
+| Tortoise | The Hare and the Tortoise | Once per run: redo a choice that went badly |
+| Hare | The Hare and the Tortoise | Once a day: dash past an encounter (but no rest for him that night) |
+| Ant | The Ant and the Cricket | Food you find +1, food you lose halved, camp foraging finds more |
+| Crane | The Wolf and the Crane | First aid heals 10 more and never uses up supplies |
+| Fox | The Lion and the Fox | Once per run: a clever way out of a dangerous encounter |
+| Crow | The Fox and the Crow | Once a day: see what the next encounter is |
+
+## Tuning the game
+
+The `SETTINGS` block at the top of `story.js` holds the numbers:
+
+| Setting | What it does | Now |
+| --- | --- | --- |
+| `campActions` | things you can do at camp each night | 1 |
+| `maxCompanions` | companions per journey | 3 |
+| `fableChancePerDay` | chance each day (without a guaranteed fable) gets a fable | 0.45 |
+| `minFables` / `maxFables` | fables per journey | 4 / 6 |
+| `unseenBoost` / `unlearnedBoost` | how much more often new / not-yet-learned fables show up | 3 / 2 |
+| `riskMultiplier` | scales EVERY risk chance at once (0.5 = half as risky) | 1 |
+| `mealHeal`, `restHeal`, `firstAidHeal`, `nightHeal`... | healing numbers | see file |
+
+Each risky choice has its own `risk: { chance: 0.3, ... }` in `story.js` (0.3 = 30%).
+The game is deliberately on the easy side. For a harder game: raise `riskMultiplier`, lower
+the healing numbers, or lower `startFood`.
+
+## Reset the Journal (start over)
+
+- **In the game:** Title screen, then *Open the Journal*, then *Reset saved progress*,
+  then *Yes, erase it all*. There's a confirm step so it can't happen by accident.
+- **By hand:** progress is saved in the browser's localStorage under the key
+  `fablequest-save-v1`. In the developer console you can run
+  `localStorage.removeItem("fablequest-save-v1")` and refresh.
+
+Progress is per browser, so your phone and computer each have their own Journal.
+
+## For testing
+
+Add `?seed=123` to the address (for example `http://localhost:8000/?seed=123`) to get
+the same "random" journey every time. Players never need this.
+
+## What changed in version 2
+
+Saves from version 1 still load (same storage key). Old Journal entries count as **seen**.
+Version 1 files are kept in `fable-quest-versions/v1/`.
