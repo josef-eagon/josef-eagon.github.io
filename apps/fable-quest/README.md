@@ -68,6 +68,7 @@ meets the Eagle and the Crow, for example).
 | File | What's in it | Edit it? |
 | --- | --- | --- |
 | `story.js` | All the words and numbers: settings, biomes, companions, fables, everyday encounters | **Yes, this is the main one** |
+| `patchnotes.js` | The patch notes: what changed in each version | Yes, to add a new update (see below) |
 | `sprites.js` | The pixel art, drawn with text characters | Yes, to draw new characters |
 | `pixel.js` | Draws the backdrops and runs the "stage" that animates fable scenes | Only to change how lands look |
 | `sketch.js` | The rules and screens (the engine) | Rarely |
@@ -214,3 +215,17 @@ the same "random" journey every time. Players never need this.
 
 Saves from version 1 still load (same storage key). Old Journal entries count as **seen**.
 Version 1 files are kept in `fable-quest-versions/v1/`.
+
+## Patch notes
+
+The title screen has a **Patch Notes** button. It opens a scrollable box of update
+notes, newest version first. Scroll with the mouse wheel, by swiping or dragging,
+with the arrow keys or W/S (Page Up/Down, Home and End also work). Close it with
+**OK**, Esc, Enter or Space. A small blinking **NEW** mark sits on the button until
+the player opens the notes after an update.
+
+To add an update, open `patchnotes.js`, copy the example block at the top, paste it
+at the TOP of the `PATCH_NOTES` list, and change the words. The NEW mark comes back
+by itself when the newest `version` changes. The game remembers the last version
+seen in a separate browser key, `fablequest-patchnotes-seen`; the saved Journal
+(`fablequest-save-v1`) is not touched.

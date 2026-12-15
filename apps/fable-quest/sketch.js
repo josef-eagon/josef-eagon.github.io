@@ -156,6 +156,14 @@ function setup() {
   el.addEventListener("pointermove", onPointerMove);
   el.addEventListener("pointerup", onPointerUp);
   el.addEventListener("pointerleave", onPointerUp);
+  el.addEventListener("pointercancel", function () { gesture = null; });
+  // Mouse wheel / trackpad scrolls the patch notes.
+  el.addEventListener("wheel", function (e) {
+    if (scene !== "patchnotes") return;
+    patchScrollBy(e.deltaY * (e.deltaMode === 1 ? 20 : 1) / S);
+    e.preventDefault();
+  }, { passive: false });
+  patchSeen = loadPatchSeen();
 }
 
 function windowResized() { computeLayout(); }
@@ -190,6 +198,7 @@ function draw() {
   btnCols = (W > H) ? 2 : 1;
   SCENES[scene]();
   layoutAndDrawButtons();
+  drawPatchNewBadge();
   pop();
 }
 
@@ -204,7 +213,8 @@ const SCENES = {
   notice:     sceneNotice,
   end:        sceneEnd,
   journal:    sceneJournal,
-  confirm:    sceneConfirmReset
+  confirm:    sceneConfirmReset,
+  patchnotes: scenePatchNotes
 };
 
 function setScene(name) {
@@ -250,6 +260,8 @@ function sceneTitle() {
   btnCols = 1;
   addButton("Begin a journey", function () { setScene("name"); }, true, true);
   addButton("Open the Journal", function () { journalPage = 0; setScene("journal"); });
+  addButton("Patch Notes", openPatchNotes);
+  patchButtonIndex = buttons.length - 1;   // so we can draw the little NEW mark on it
 }
 
 function sceneName() {
@@ -1424,20 +1436,50 @@ function toGame(e) {
   };
 }
 
+// Which button is under a point (-1 if none).
+function buttonAt(p) {
+  for (let i = 0; i < buttons.length; i++) {
+    const b = buttons[i];
+    if (b.enabled && b.w && pointInRect(p.x, p.y, b)) return i;
+  }
+  return -1;
+}
+
+let gesture = null;   // a finger/mouse press in progress on the patch notes screen
+
 function onPointerDown(e) {
   const p = toGame(e);
   pointer.x = p.x; pointer.y = p.y;
-  for (let i = 0; i < buttons.length; i++) {
-    const b = buttons[i];
-    if (b.enabled && b.w && pointInRect(p.x, p.y, b)) { pressButton(i); break; }
+  if (scene === "patchnotes") {
+    // Remember where the press started; decide between tap and swipe on release.
+    gesture = { x: p.x, y: p.y, lastY: p.y, moved: false, button: buttonAt(p), onBar: patchBarHit(p) };
+    if (gesture.onBar) patchDragBar(p.y);
+    e.preventDefault();
+    return;
   }
+  const i = buttonAt(p);
+  if (i >= 0) pressButton(i);
   e.preventDefault();
 }
 function onPointerMove(e) {
   const p = toGame(e);
   pointer.x = p.x; pointer.y = p.y;
+  if (gesture && scene === "patchnotes") {
+    if (gesture.onBar) { patchDragBar(p.y); return; }
+    if (Math.abs(p.y - gesture.y) > 6 || Math.abs(p.x - gesture.x) > 6) gesture.moved = true;
+    if (gesture.moved) patchScrollBy(gesture.lastY - p.y);   // swipe up = read further down
+    gesture.lastY = p.y;
+  }
 }
 function onPointerUp(e) {
+  if (gesture) {
+    // A press that didn't move is a tap: press the button it started on.
+    if (scene === "patchnotes" && !gesture.moved && !gesture.onBar && gesture.button >= 0) {
+      const rel = toGame(e);
+      if (buttonAt(rel) === gesture.button) pressButton(gesture.button);
+    }
+    gesture = null;
+  }
   // On touch screens, forget the finger so no button stays highlighted.
   if (e.pointerType !== "mouse") { pointer.x = -1; pointer.y = -1; }
 }
@@ -1450,6 +1492,18 @@ function pressButton(i) {
 }
 
 function keyPressed() {
+  if (scene === "patchnotes") {
+    const k = String(key).toLowerCase();
+    const page = Math.max(40, patchView.h - 30);
+    if (keyCode === ESCAPE || keyCode === ENTER || key === " ") { closePatchNotes(); return false; }
+    if (keyCode === DOWN_ARROW || k === "s") { patchScrollBy(28); return false; }
+    if (keyCode === UP_ARROW || k === "w") { patchScrollBy(-28); return false; }
+    if (keyCode === 34) { patchScrollBy(page); return false; }    // Page Down
+    if (keyCode === 33) { patchScrollBy(-page); return false; }   // Page Up
+    if (keyCode === 35) { patchScroll = patchMaxScroll; return false; }  // End
+    if (keyCode === 36) { patchScroll = 0; return false; }               // Home
+    return false;   // number keys do nothing here
+  }
   if (key >= "1" && key <= "9") { pressButton(Number(key) - 1); return false; }
   if (keyCode === ENTER || key === " ") {
     let idx = 0;
@@ -1457,4 +1511,199 @@ function keyPressed() {
     pressButton(idx);
     return false;
   }
+}
+
+
+/* ---------- 8. PATCH NOTES SCREEN ----------
+   A scrollable box of update notes, opened from the title screen.
+   The notes themselves live in patchnotes.js (easy to edit).
+   The look borrows from Noita's "Release Notes": one big framed box of
+   plain text, a short welcome at the top, each version headed by its
+   date, section headings, and a thin scrollbar on the right. The colors
+   stay Fable Quest's green-on-black.
+   ------------------------------------------- */
+
+// Remembers the newest version the player has opened the notes for.
+// This is a SEPARATE localStorage key, so the saved Journal
+// (fablequest-save-v1) is never touched.
+const PATCH_SEEN_KEY = "fablequest-patchnotes-seen";
+let patchSeen = null;
+let patchButtonIndex = -1;
+let patchScroll = 0;        // how far down the notes are scrolled (layout pixels)
+let patchMaxScroll = 0;
+let patchView = { x: 0, y: 0, w: 0, h: 0 };   // the inside of the notes box
+let patchBar = null;        // the scrollbar track, for dragging it
+
+function latestPatchVersion() {
+  return (typeof PATCH_NOTES !== "undefined" && PATCH_NOTES.length) ? String(PATCH_NOTES[0].version) : "";
+}
+function loadPatchSeen() {
+  try { return localStorage.getItem(PATCH_SEEN_KEY); } catch (e) { return null; }
+}
+function patchNotesAreNew() {
+  return latestPatchVersion() !== "" && patchSeen !== latestPatchVersion();
+}
+function markPatchNotesSeen() {
+  patchSeen = latestPatchVersion();
+  try { localStorage.setItem(PATCH_SEEN_KEY, patchSeen); } catch (e) { /* fine */ }
+}
+
+function openPatchNotes() {
+  patchScroll = 0;
+  markPatchNotesSeen();
+  setScene("patchnotes");
+}
+function closePatchNotes() {
+  gesture = null;
+  setScene("title");
+}
+
+function patchScrollBy(dy) {
+  patchScroll = constrain(patchScroll + dy, 0, patchMaxScroll);
+}
+
+// Is the point on the scrollbar (a bit wider than the bar, so fingers can grab it)?
+function patchBarHit(p) {
+  if (!patchBar || patchMaxScroll <= 0) return false;
+  return p.x >= patchBar.x - 10 && p.x <= patchBar.x + patchBar.w + 8 &&
+         p.y >= patchBar.y - 4 && p.y <= patchBar.y + patchBar.h + 4;
+}
+function patchDragBar(py) {
+  if (!patchBar || patchMaxScroll <= 0) return;
+  const travel = patchBar.h - patchBar.thumbH;
+  if (travel <= 0) return;
+  const f = constrain((py - patchBar.y - patchBar.thumbH / 2) / travel, 0, 1);
+  patchScroll = f * patchMaxScroll;
+}
+
+// Build the notes as a list of drawable lines: { text, size, col, gap }
+// gap = extra space above the line.
+function patchNoteLines(maxW) {
+  const land = landscape();
+  const body = land ? 21 : 22;
+  const out = [];
+  // Wrapped bullet lines are indented a bit more (hanging indent), so they
+  // are wrapped to a slightly narrower width to keep clear of the scrollbar.
+  const HANG = 12;
+  const add = function (text, size, col, gap, indent) {
+    indent = indent || 0;
+    let lines = wrapLines(text, size, maxW - indent);
+    if (indent && lines.length > 1) {
+      lines = [lines[0]].concat(wrapLines(lines.slice(1).join(" "), size, maxW - indent - HANG));
+    }
+    for (let i = 0; i < lines.length; i++) {
+      out.push({ text: lines[i], size: size, col: col, gap: i === 0 ? (gap || 0) : 0, indent: indent + (i > 0 && indent ? HANG : 0) });
+    }
+  };
+  if (typeof PATCH_WELCOME !== "undefined") {
+    PATCH_WELCOME.forEach(function (line, i) { add(line, body, i === 0 ? COL.hi : COL.bright, i === 0 ? 0 : 1); });
+  }
+  const notes = (typeof PATCH_NOTES !== "undefined") ? PATCH_NOTES : [];
+  notes.forEach(function (n) {
+    const head = "PATCH NOTES - " + n.version + (n.date ? " - " + n.date : "");
+    add(head, land ? 25 : 26, COL.hi, 22);
+    if (n.title) add(n.title, body, COL.mid, 1);
+    (n.sections || []).forEach(function (sec) {
+      add(String(sec.heading).toUpperCase(), land ? 27 : 28, COL.bright, 12);
+      (sec.lines || []).forEach(function (line) {
+        add("* " + line, body, COL.bright, 2, 14);
+      });
+    });
+  });
+  add("- end of patch notes -", 19, COL.dim, 24);
+  return out;
+}
+
+function scenePatchNotes() {
+  const u = U();
+  // Heading
+  let y = header("Patch Notes");
+  const newest = (typeof PATCH_NOTES !== "undefined" && PATCH_NOTES.length) ? PATCH_NOTES[0] : null;
+  y = para("Fable Quest " + (newest ? newest.version : "") + (newest && newest.date ? "  -  " + newest.date : ""), X0(), y - 2, CW, 19, COL.mid);
+
+  btnCols = 1;
+  addButton("OK", closePatchNotes, true, true);
+
+  // The big framed box, like Noita's release notes box.
+  const boxX = X0(), boxY = y + 8;
+  const boxW = CW, boxH = buttonsTop() - 10 - boxY;
+  pixelFrame(boxX, boxY, boxW, boxH, COL.mid, "#010402", 1);
+  // small bright corner ticks, a nod to the terminal frames
+  [[boxX, boxY], [boxX + boxW - 3 * u, boxY], [boxX, boxY + boxH - u], [boxX + boxW - 3 * u, boxY + boxH - u]].forEach(function (c) {
+    blockRect(c[0], c[1], 3 * u, u, COL.bright);
+  });
+
+  const padIn = landscape() ? 16 : 12;
+  const barW = 3 * u;
+  const viewX = boxX + padIn;
+  const viewY = boxY + 4 * u + 6;
+  // Keep the text clear of the scrollbar: leave a gap of at least 3 art
+  // pixels (and at least 10 layout pixels) between the longest line and
+  // the left edge of the scrollbar handle.
+  const barLeft = boxX + boxW - barW - 5 * u;
+  const barGap = Math.max(14, 4 * u);
+  const viewW = barLeft - barGap - viewX;
+  const viewH = boxH - 8 * u - 12;
+  patchView = { x: viewX, y: viewY, w: viewW, h: viewH };
+
+  const lines = patchNoteLines(viewW);
+  // Lay out lines and measure total height.
+  let total = 0;
+  lines.forEach(function (l) { l.h = l.size * 0.95 + 3; total += l.gap + l.h; });
+  patchMaxScroll = Math.max(0, total - viewH);
+  patchScroll = constrain(patchScroll, 0, patchMaxScroll);
+
+  // Draw only the lines inside the box (clip to the box).
+  const ctx = drawingContext;
+  ctx.save();
+  ctx.beginPath();
+  // The context is already scaled by S, so use layout pixels directly.
+  ctx.rect(snap(boxX + 2 * u), snap(viewY - 3), snap(boxW - 4 * u), snap(viewH + 6));
+  ctx.clip();
+  let ly = viewY - patchScroll;
+  lines.forEach(function (l) {
+    ly += l.gap;
+    if (ly + l.h > viewY - 4 && ly < viewY + viewH + 4) txt(l.text, viewX + l.indent, ly, l.size, l.col);
+    ly += l.h;
+  });
+  ctx.restore();
+
+  // Scrollbar on the right inside the frame: thin track, square handle, end caps.
+  const bx = boxX + boxW - barW - 4 * u;
+  const by = boxY + 4 * u;
+  const bh = boxH - 8 * u;
+  if (patchMaxScroll > 0) {
+    blockRect(bx, by, u, bh, COL.faint);
+    blockRect(bx + barW - u, by, u, bh, COL.faint);
+    blockRect(bx, by, barW, u, COL.dim);
+    blockRect(bx, by + bh - u, barW, u, COL.dim);
+    const thumbH = Math.max(6 * u, bh * viewH / total);
+    const ty = by + (bh - thumbH) * (patchScroll / patchMaxScroll);
+    pixelFrame(bx - u, ty, barW + 2 * u, thumbH, COL.bright, COL.bg, 1);
+    patchBar = { x: bx - u, y: by, w: barW + 2 * u, h: bh, thumbH: thumbH };
+  } else {
+    patchBar = null;
+  }
+
+}
+
+// Draw the small blinking "NEW" mark on the Patch Notes button on the title screen.
+function drawPatchNewBadge() {
+  if (scene !== "title" || !patchNotesAreNew()) return;
+  const b = buttons[patchButtonIndex];
+  if (!b || !b.w) return;
+  const u = U();
+  const label = "NEW";
+  // Like a notification sticker: sits on the button's top-right corner,
+  // overlapping its top edge, with a black outline so it stands out.
+  const size = landscape() ? 22 : 24;
+  textSize(crispSize(size));
+  const w = snap(textWidth(label) + 6 * u), h = snap(size + 4);
+  const x = snap(Math.min(b.x + b.w - w + 2 * u, W - w - u));
+  const y = snap(b.y - h * 0.3);   // mostly on the button, poking above its top edge
+  const on = Math.floor(frameCount / 15) % 2 === 0;
+  // black outline (a slightly bigger box behind), then the badge itself
+  pixelFrame(x - u, y - u, w + 2 * u, h + 2 * u, COL.bg, COL.bg, 1);
+  pixelFrame(x, y, w, h, COL.hi, on ? COL.hi : COL.bright, 1);
+  txt(label, x + w / 2, y + (h - size) / 2 - 2, size, COL.bg, CENTER);
 }
