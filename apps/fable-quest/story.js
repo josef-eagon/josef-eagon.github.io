@@ -38,7 +38,7 @@
        effects: { food: 3 },                 what changes (see list below)
        risk: { chance: 0.25,                 optional: a chance it goes differently.
                text: "The trellis breaks.",   0.25 means 1 time in 4.
-               effects: { health: -8 } },     If it happens, THIS text and
+               effects: { health: -2 } },     If it happens, THIS text and
                                              THESE effects replace the normal ones.
        rescue: true }                        optional: picking this counts as
                                              stepping in to save someone
@@ -47,11 +47,16 @@
      food: 3          add 3 food (use a negative number to lose food)
      food: [1, 6]     a random amount from 1 to 6
      aid: 1           first-aid supplies
-     health: -8       one band member's health (the "someone" in {name})
-     allHealth: 5     everyone's health
+     health: -2       one band member's health (the "someone" in {name}).
+                      Health is counted in whole points: everyone starts with 3.
+     health: 1        heal one band member by 1
+     allHealth: -1    everyone's health
+     maxHealth: 1     raise one band member's MAX health by 1, and their
+                      current health by 1 too, up to healthCap in SETTINGS.
+                      (Not used by any story yet.) Same target rules as health.
      status: "sick"   make someone sick (or "injured")
      cure: true       cure whoever is sick or injured
-     who: "traveler"  make health/status/cure hit the Traveler, not someone random
+     who: "traveler"  make health/maxHealth/status/cure hit the Traveler, not someone random
 
    Words in curly brackets get filled in:
      {name}      a random member of your band (could be the Traveler)
@@ -68,12 +73,13 @@ const SETTINGS = {
   daysPerBiome: 2,          // 5 biomes x 2 days = 10 days
 
   // --- How many fables show up in one run ---
-  // The Hare and the Tortoise (always) and any fable a companion
-  // guarantees are placed first. Then each remaining day has this chance
+  // Fables your companions guarantee are placed first (see "meets" in
+  // COMPANIONS). The Hare and the Tortoise is guaranteed when the Tortoise
+  // or the Hare is with you. Then each remaining day has this chance
   // of getting one fable. The other slots are everyday encounters.
   fableChancePerDay: 0.45,
-  minFables: 4,             // top up to at least this many fables per run
-  maxFables: 6,             // stop adding random fables at this many
+  minFables: 2,             // top up to at least this many fables per run
+  maxFables: 5,             // stop adding random fables at this many
   unseenBoost: 3,           // fables you have never seen are this many times more likely
   unlearnedBoost: 2,        // fables you have seen but not learned are this many times more likely
 
@@ -81,7 +87,10 @@ const SETTINGS = {
   maxCompanions: 3,         // how many companions can come along on one run
   startFood: 8,
   startAid: 2,              // first-aid supplies
-  maxHealth: 100,
+
+  // --- Health (whole points; each notch on the health bar = 1 point) ---
+  startHealth: 3,           // everyone (the Traveler and each companion) starts a run with this much health, and this max
+  healthCap: 6,             // the most a character's max health can grow to (with maxHealth effects)
 
   // --- Risk ---
   // Every "risk" in a choice has its own chance. This number scales ALL of
@@ -93,14 +102,15 @@ const SETTINGS = {
   // more: see "campActionBonus" in COMPANIONS.)
   campActions: 1,
   foodPerMember: 1,         // each band member eats this much at supper
-  hungryDamage: 15,         // health lost by someone who goes without supper
-  sickNightDamage: 10,      // health lost overnight while sick or injured (if not treated)
-  nightHeal: 5,             // a night's sleep heals anyone who is well this much
-  mealHeal: 15,             // "Hearty meal" heals everyone this much
+  hungryDamage: 1,          // health lost by someone who goes without supper
+  sickNightDamage: 1,       // health lost overnight while sick or injured (if not treated)
+  nightHeal: 1,             // a night's sleep heals anyone who is well this much
+  mealHeal: 2,              // "Hearty meal" heals everyone this much
   mealCostPerMember: 1,     // ...and costs this much extra food per member
-  restHeal: 12,             // "Rest by the fire" heals everyone this much
+  restHeal: 2,              // "Rest by the fire" heals everyone this much
   restRecoverChance: 0.5,   // ...and each sick/injured member has this chance to recover
-  firstAidHeal: 20,         // "First aid" heals one person this much (and cures them)
+  firstAidHeal: 2,          // "First aid" heals one person this much (and cures them)
+  craneFirstAidBonus: 1,    // ...the Crane's first aid heals this much more (was 10 when max health was 100)
   forageFood: [2, 4],       // "Forage nearby" finds this much food
   forageHerbChance: 0.2    // ...and maybe a first-aid herb
 };
@@ -168,7 +178,8 @@ const BIOMES = [
    perk:     the short description shown when you pick them
    line:     a flavor line
    meets:    (optional) a fable that is GUARANTEED to show up when this
-             companion is in your band
+             companion is in your band. It can also be a list of fables,
+             e.g. meets: ["a", "b"]
    rivals:   (optional) ids of companions who will NOT travel with this
              one. You only need to list the pair on one side (the game
              checks both ways), but listing both is fine.
@@ -185,18 +196,19 @@ const COMPANIONS = [
   { id: "tortoise", name: "Tortoise", sprite: "tortoise",
     perk: "Once per run: redo a choice that went badly.",
     line: "Slow is fine. Slow arrives.",
-    meets: "eagle-and-the-crow",
+    meets: ["eagle-and-the-crow", "the-hare-and-the-tortoise"],
     rivals: ["hare"], rivalNote: "Not one more word about the race." },
   { id: "hare", name: "Hare", sprite: "hare",
     perk: "Once a day: dash past an encounter. Hare skips his rest that night.",
     line: "I could nap here. I won't. Probably.",
+    meets: "the-hare-and-the-tortoise",
     rivals: ["tortoise"], rivalNote: "He has heard enough about the race." },
   { id: "ant", name: "Ant", sprite: "ant",
     perk: "Food you find +1. Food you lose is halved. Forage at camp finds more.",
     line: "I stored this in summer. You're welcome.",
     meets: "the-ant-and-the-cricket" },
   { id: "crane", name: "Crane", sprite: "crane",
-    perk: "First aid heals 10 more and never uses up supplies.",
+    perk: "First aid heals 1 more and never uses up supplies.",
     line: "The reward is not being lunch. I'll take it.",
     meets: "the-geese-and-the-crane" },
   { id: "fox", name: "Fox", sprite: "fox",
@@ -218,7 +230,7 @@ const COMPANIONS = [
    id:        matches the fable's folder name in the fable archive
    title:     shown on screen and in the Journal
    biome:     where it can happen
-   always:    true = happens in EVERY run (the Hare and the Tortoise)
+   always:    true = happens in EVERY run (no fable uses this right now)
    unlocks:   companion id(s) that LEARNING this fable unlocks
    moral:     the lesson, shown in the Journal once you have learned it
    ending:    how the fable ended (a short line). Shown in the Journal
@@ -235,7 +247,7 @@ const FABLES = [
   /* ===== GRASSLAND ===== */
 
   { id: "the-hare-and-the-tortoise", title: "The Hare and the Tortoise", biome: "grassland",
-    always: true, unlocks: ["tortoise", "hare"], weight: 3,
+    unlocks: ["tortoise", "hare"], weight: 3,
     moral: "Natural ability is ruined by idleness. Steady progress wins.",
     ending: "The Hare slept in the sun and woke up second.",
     stage: { loop: 9, props: false, actors: [
@@ -254,10 +266,10 @@ const FABLES = [
     choices: [
       { label: "Sprint after the Hare", 
         text: "You and the Hare dash far ahead, get winded, and lie down in the sun for a short rest. You wake up second. Behind you, the Tortoise plods past, nodding politely.",
-        effects: { who: "traveler", health: -5 } },
+        effects: { who: "traveler", health: -1 } },
       { label: "Plod along beside the Tortoise", wise: true,
         text: "Steady feet, steady breathing. The Hare wakes suddenly and sprints to the finish, only to find you and the Tortoise already there. The Fox pays out honestly, which surprises everyone, including the Fox.",
-        effects: { food: 3, allHealth: 4 } },
+        effects: { food: 3, allHealth: 1 } },
       { label: "Bet food on the Hare", cost: { food: 1 },
         text: "The Hare is much faster. The Hare is also asleep. The Fox collects honestly, and for some reason that stings.",
         effects: {} }
@@ -284,7 +296,7 @@ const FABLES = [
         effects: { food: 3 } },
       { label: "Join the Cricket for a song",
         text: "A lovely afternoon. You stay late, eat more than you should, and the sun sets on a very short supply of food. The Cricket begins a sad little dance.",
-        effects: { food: -1, allHealth: 3 } }
+        effects: { food: -1, allHealth: 1 } }
     ] },
 
   { id: "the-fox-and-the-grapes", title: "The Fox and the Grapes", biome: "grassland",
@@ -301,7 +313,7 @@ const FABLES = [
     choices: [
       { label: "Leap for them like the Fox",
         text: "You miss, land in the dirt, and walk away with an air of great dignity and no grapes.",
-        effects: { who: "traveler", health: -4 } },
+        effects: { who: "traveler", health: -1 } },
       { label: "Stack up some stones and reach them properly", wise: true,
         text: "It takes a while, and it works. The grapes are not sour at all. The Fox looks away, then looks back, then asks for one.",
         effects: { food: 3 } },
@@ -325,13 +337,13 @@ const FABLES = [
       { label: "Throw the stick at the high branches",
         text: "A great many walnuts come down, and so does the stick. \"O wretched me,\" says the Tree, with feeling.",
         effects: { food: 3 },
-        risk: { chance: 0.5, text: "The stick bounces off the Tree and straight back. {name} is not the first to find out that this is how it goes.", effects: { food: 1, health: -7 } } },
+        risk: { chance: 0.5, text: "The stick bounces off the Tree and straight back. {name} is not the first to find out that this is how it goes.", effects: { food: 1, health: -2 } } },
       { label: "Climb up and pick the high nuts by hand", wise: true,
         text: "It's a very climbable tree. The Tree seems relieved to be asked, and shades you while you eat.",
-        effects: { food: 4, allHealth: 3 } },
+        effects: { food: 4, allHealth: 1 } },
       { label: "Shake the trunk hard",
         text: "Nuts rain down. So do a few branches.",
-        effects: { food: 3, who: "traveler", health: -4 } }
+        effects: { food: 3, who: "traveler", health: -1 } }
     ] },
 
   { id: "the-wolf-and-the-crane", title: "The Wolf and the Crane", biome: "grassland",
@@ -347,13 +359,13 @@ const FABLES = [
     choices: [
       { label: "Reach in and pull it out by hand", rescue: true,
         text: "You remove the bone. The Wolf coughs, glares, and snarls, \"You continue to avoid being lunch, my delicious friend.\" That is the whole reward. Your arm is sore from the grip.",
-        effects: { who: "traveler", health: -5 } },
+        effects: { who: "traveler", health: -1 } },
       { label: "Use your long tongs, standing well back", wise: true, rescue: true,
         text: "You never put a hand near his mouth. The bone comes out, and with an arm's length of safe passage between you. The Wolf, grudgingly, leaves part of his dinner as a reward.",
         effects: { food: 3 } },
       { label: "Say you're not that foolish and walk on",
         text: "The Wolf's wheezing follows you for a mile. It's hard not to feel a bit guilty.",
-        effects: { allHealth: -2 } }
+        effects: { allHealth: -1 } }
     ] },
 
   { id: "the-fox-and-the-crow", title: "The Fox and the Crow", biome: "grassland",
@@ -374,7 +386,7 @@ const FABLES = [
         effects: { food: -2 } },
       { label: "Return the compliment, warmly",
         text: "The Fox is so startled that he stays for supper, and eats most of it.",
-        effects: { food: -1, allHealth: 2 } },
+        effects: { food: -1, allHealth: 1 } },
       { label: "Thank him, pocket the fruit, and say compliments are noted", wise: true,
         text: "The Fox bows and wanders off, a little hurt. The Crow, in the tree, drops you a spare plum to say thank you.",
         effects: { food: 2 } }
@@ -393,10 +405,10 @@ const FABLES = [
     choices: [
       { label: "Claim you once leapt a great river",
         text: "\"Witnesses are not needed,\" says a villager. \"Pretend you are there and leap for us once again.\" You leap. The pond is closer than it looks.",
-        effects: { who: "traveler", health: -4 } },
+        effects: { who: "traveler", health: -1 } },
       { label: "Tell a true story, including the part where you got lost", wise: true,
         text: "It's a good story, and nobody can challenge it. The villagers feed you and ask for another.",
-        effects: { food: 3, allHealth: 3 } },
+        effects: { food: 3, allHealth: 1 } },
       { label: "Challenge the boaster to leap for you",
         text: "He leaps, badly. The crowd turns on you for ruining a good story, and on him for telling it. Nobody offers supper.",
         effects: { food: -1 } }
@@ -418,14 +430,14 @@ const FABLES = [
     choices: [
       { label: "Carry the request to Jupiter",
         text: "Jupiter finds the request ridiculous and crops the Camel's ears as punishment for such foolishness. You also get a very stern look from the sky.",
-        effects: { who: "traveler", health: -4 } },
+        effects: { who: "traveler", health: -1 } },
       { label: "Ask the Camel what he can do that no one else can", wise: true, rescue: true,
         text: "He can cross a desert without a drop of water, for days. He had forgotten that. He drops the horn idea, and shares his water with you.",
-        effects: { allHealth: 6 } },
+        effects: { allHealth: 2 } },
       { label: "Ask Jupiter for a few things for yourself too",
         text: "You say a few things for yourself. The sky says nothing, for a long time.",
         effects: {},
-        risk: { chance: 0.5, text: "A small bolt singes the hem of your cloak, and {name} jumps a foot in the air.", effects: { health: -6 } } }
+        risk: { chance: 0.5, text: "A small bolt singes the hem of your cloak, and {name} jumps a foot in the air.", effects: { health: -2 } } }
     ] },
 
   { id: "the-fly-and-the-camel", title: "The Fly and the Camel", biome: "desert",
@@ -442,10 +454,10 @@ const FABLES = [
     choices: [
       { label: "Scold the Fly for the sneaking about",
         text: "The Fly flits off in tears. Now you notice every itch and every buzz in the oasis. The whole walk feels longer than it did.",
-        effects: { allHealth: -4 } },
+        effects: { allHealth: -1 } },
       { label: "Say, like the Camel, that you hadn't noticed her", wise: true,
         text: "\"You may come or go,\" you tell her. And you mean it. The guilt drains out of both of you, and the water tastes sweet.",
-        effects: { allHealth: 7 } },
+        effects: { allHealth: 2 } },
       { label: "Hurry on, flapping at her",
         text: "In your hurry you leave a water skin on the bank. The Fly rides along anyway.",
         effects: { food: -1 } }
@@ -463,13 +475,13 @@ const FABLES = [
     choices: [
       { label: "Agree that the world is full of liars",
         text: "You spend the evening listing them. By the end you both feel worse. The desert agrees with everything.",
-        effects: { allHealth: -4 } },
+        effects: { allHealth: -1 } },
       { label: "Tell her a small lie to cheer her up",
         text: "She sighs. \"You see.\" You feel worse. So does she.",
-        effects: { allHealth: -3 } },
+        effects: { allHealth: -1 } },
       { label: "Tell her you came looking for her, and that some people still do", wise: true,
         text: "She looks at you for a long time, and then she smiles. It's the most honest smile you've ever seen. She gives you a sprig of desert herbs for the road.",
-        effects: { aid: 1, allHealth: 5 } }
+        effects: { aid: 1, allHealth: 1 } }
     ] },
 
   { id: "the-fox-and-the-goat", title: "The Fox and the Goat", biome: "desert",
@@ -485,10 +497,10 @@ const FABLES = [
     choices: [
       { label: "Hop down for a drink",
         text: "The Fox hops from your shoulders to the rim and trots off. \"You should have thought it through before jumping into a well, dear Traveler!\" Getting out takes all afternoon and most of your supper.",
-        effects: { food: -1, who: "traveler", health: -4 } },
+        effects: { food: -1, who: "traveler", health: -1 } },
       { label: "Tie a rope to a rock first and lower the other end", wise: true, rescue: true,
         text: "The rope is anchored, the Fox climbs out, and your way out is already built. She's mildly offended to be rescued fairly. She shows you where the real water is.",
-        effects: { allHealth: 6 } },
+        effects: { allHealth: 2 } },
       { label: "Ask how she got down there in the first place",
         text: "The Fox has no good answer and an increasingly bad temper. You leave her to think about it. She'll be fine.",
         effects: {} }
@@ -508,14 +520,14 @@ const FABLES = [
     choices: [
       { label: "Climb down for a good soak",
         text: "It's cool and lovely down there, and the climb back out is only a little undignified. The Frogs applaud from the rim.",
-        effects: { allHealth: 2 },
-        risk: { chance: 0.7, text: "It is cool, and lovely, and a very long climb back out. {name} takes a tumble on the way.", effects: { health: -6 } } },
+        effects: { allHealth: 1 },
+        risk: { chance: 0.7, text: "It is cool, and lovely, and a very long climb back out. {name} takes a tumble on the way.", effects: { health: -2 } } },
       { label: "Lower your water skin on a rope and look before you leap", wise: true,
         text: "Cold, clear water, and you never left the surface. The Frogs nod, and the careful one finds a mudhole nearby with room for two.",
-        effects: { allHealth: 6 } },
+        effects: { allHealth: 2 } },
       { label: "Give up on the well and press on, thirsty",
         text: "A dry afternoon. The Frogs watch you go, still arguing.",
-        effects: { allHealth: -4 } }
+        effects: { allHealth: -1 } }
     ] },
 
   /* ===== RIVER ===== */
@@ -533,14 +545,14 @@ const FABLES = [
     choices: [
       { label: "Call out: \"Are you brave or foolish to be in swollen waters?\"",
         text: "The child, spluttering, shouts back, \"Maybe you could help me now and lecture me later!\" By the time you run downstream, the child is blue and exhausted. You get them out, but it is later than it should have been.",
-        effects: { allHealth: -5 } },
+        effects: { allHealth: -1 } },
       { label: "Run alongside and hold out your staff from the bank", wise: true, rescue: true,
         text: "You keep your feet on solid ground and the staff in the water. The child grabs hold and you haul them in. Soaked, safe, and lectured by no one. A grateful family gives you a loaf of bread.",
-        effects: { food: 2, allHealth: 3 } },
+        effects: { food: 2, allHealth: 1 } },
       { label: "Dive in after the child, no plan", rescue: true,
         text: "You grab the child and the current grabs you both. You make it to a sandbar, coughing and half-drowned, and carry the child to safety.",
-        effects: { who: "traveler", health: -6 },
-        risk: { chance: 0.4, text: "You grab the child and the current grabs you both. It takes everything you have to reach the bank, and you are chilled to the bone.", effects: { who: "traveler", health: -12, status: "sick" } } }
+        effects: { who: "traveler", health: -2 },
+        risk: { chance: 0.4, text: "You grab the child and the current grabs you both. It takes everything you have to reach the bank, and you are chilled to the bone.", effects: { who: "traveler", health: -2, status: "sick" } } }
     ] },
 
   { id: "the-dog-and-the-ferryman", title: "The Dog and the Ferryman", biome: "river",
@@ -557,10 +569,10 @@ const FABLES = [
     choices: [
       { label: "Mutter that he must be mad from his endless trade",
         text: "The Ferryman hears, shrugs, and rows you across anyway. It makes you feel much worse than if he'd argued.",
-        effects: { allHealth: -3 } },
+        effects: { allHealth: -1 } },
       { label: "Thank him, and help him load the next passenger", wise: true,
         text: "The Ferryman is more surprised than he has been in his entire career. He pushes a roll of bandages into your hands as you leave.",
-        effects: { aid: 1, allHealth: 2 } },
+        effects: { aid: 1, allHealth: 1 } },
       { label: "Wade across yourself and spare him the bother",
         text: "The river is cold and opinionated, and you get across.",
         effects: {},
@@ -585,13 +597,13 @@ const FABLES = [
       { label: "Gather up the grain the Geese are too stuffed to eat",
         text: "Your pack is heavier and the hunters are closer. You are slow when everyone bolts, and the Geese go on honking triumphantly.",
         effects: { food: 3 },
-        risk: { chance: 0.6, text: "Your pack is heavier and the hunters are closer. You are slow when everyone bolts, and {name} trips in the reeds.", effects: { health: -7 } } },
+        risk: { chance: 0.6, text: "Your pack is heavier and the hunters are closer. You are slow when everyone bolts, and {name} trips in the reeds.", effects: { health: -2 } } },
       { label: "Drop your pack and run through the flock waving your cloak", wise: true, rescue: true,
         text: "Light on your feet, you scatter the Geese just in time. The hunters give up for the day, and you go back for your pack. The Crane gives you a short, dignified nod.",
-        effects: { allHealth: 5 } },
+        effects: { allHealth: 1 } },
       { label: "Hide in the reeds until it's over",
         text: "You keep quiet and the hunters get what they came for. It isn't your fault. It isn't your story either.",
-        effects: { allHealth: -2 } }
+        effects: { allHealth: -1 } }
     ] },
 
   { id: "the-astronomer", title: "The Astronomer", biome: "river",
@@ -608,13 +620,13 @@ const FABLES = [
     choices: [
       { label: "Look up at the star with her",
         text: "It's the best star you have ever seen, and you both walk right into the stream. You come out with scrapes and bruises, and nobody has anything wise to say.",
-        effects: { who: "traveler", health: -6 } },
+        effects: { who: "traveler", health: -2 } },
       { label: "Shout at her to watch where she's going",
         text: "She ignores you and falls in anyway, now insulted too. You fish her out, and she goes straight back to stargazing.",
-        effects: { who: "traveler", health: -3 } },
+        effects: { who: "traveler", health: -1 } },
       { label: "Watch your step, then the stars, and lead her around the stream", wise: true, rescue: true,
         text: "You take a careful look at the ground first, and then admire the star together from a dry bank. She thanks you, and shows you which stars point toward the mountains.",
-        effects: { allHealth: 6 } }
+        effects: { allHealth: 2 } }
     ] },
 
   /* ===== OCEAN ===== */
@@ -632,14 +644,14 @@ const FABLES = [
     choices: [
       { label: "Claim you are renowned in the area and settle disputes",
         text: "The Dolphin, who knows every fisherman here, doesn't recognize you. He shakes you off in the shallows and vanishes into the deep. You paddle in, wet and embarrassed.",
-        effects: { who: "traveler", health: -6 } },
+        effects: { who: "traveler", health: -2 } },
       { label: "Admit you're just a traveler who fell off the pier", wise: true,
         text: "\"Honesty,\" says the Dolphin. \"Rare, from a passenger.\" He carries you to a beach near a real village and herds a few fish your way.",
-        effects: { food: 3, allHealth: 2 } },
+        effects: { food: 3, allHealth: 1 } },
       { label: "Say nothing and hope he doesn't ask again",
         text: "He asks again. You confess, eventually. He drops you in the shallows, unimpressed, and you swim the rest.",
-        effects: { allHealth: -3 },
-        risk: { chance: 0.3, text: "He asks again. You confess, eventually. He drops you in the shallows, and {name} swallows a lot of seawater.", effects: { health: -4, status: "sick" } } }
+        effects: { allHealth: -1 },
+        risk: { chance: 0.3, text: "He asks again. You confess, eventually. He drops you in the shallows, and {name} swallows a lot of seawater.", effects: { health: -1, status: "sick" } } }
     ] },
 
   { id: "the-driftwood", title: "The Driftwood", biome: "ocean",
@@ -655,13 +667,13 @@ const FABLES = [
     choices: [
       { label: "Sit down and wait to watch it come in",
         text: "It gets smaller. Then smaller still. The wind finally brings it to shore. \"We waited all this time only to watch a stick wash ashore!\" The afternoon, and your lunch, are gone.",
-        effects: { food: -1, allHealth: -2 } },
+        effects: { food: -1, allHealth: -1 } },
       { label: "Walk down to the water for a closer look", wise: true,
         text: "A stick. A very good stick, as it turns out, and you find shellfish on the way down. It makes a fine fire.",
-        effects: { food: 1, allHealth: 5 } },
+        effects: { food: 1, allHealth: 1 } },
       { label: "Signal to the ship with your lantern",
         text: "You wave at it for an hour. It does not wave back. It is not a ship, and has not been one for some time.",
-        effects: { allHealth: -2 } }
+        effects: { allHealth: -1 } }
     ] },
 
   { id: "the-shepherd-and-the-sea", title: "The Shepherd and the Sea", biome: "ocean",
@@ -678,13 +690,13 @@ const FABLES = [
     choices: [
       { label: "Tell him to sell up and sail: fortune favors the bold",
         text: "He sells the flock by morning and sails by noon. Later you hear that the sea got his dates again.",
-        effects: { allHealth: -4 } },
+        effects: { allHealth: -1 } },
       { label: "Ask him if he is unhappy with the flock", wise: true,
         text: "He thinks about it a long time, which is more than the sea expected, and decides he isn't. He pays you in dates for the question.",
-        effects: { food: 3, allHealth: 3 } },
+        effects: { food: 3, allHealth: 1 } },
       { label: "Tell him the sea is only hungry for more dates",
         text: "He laughs, then stops laughing, then spends the evening telling you exactly what happened to his dates.",
-        effects: { allHealth: -2 } }
+        effects: { allHealth: -1 } }
     ] },
 
   /* ===== MOUNTAIN ===== */
@@ -704,14 +716,14 @@ const FABLES = [
     choices: [
       { label: "Go in and rest your feet",
         text: "The Lion is a very gracious host, right up until you stop being useful. You leave very quickly.",
-        effects: { allHealth: 3 },
-        risk: { chance: 0.6, text: "The Lion gets up. You leave very quickly, and {name} is scraped up in the scramble.", effects: { health: -10, status: "injured" } } },
+        effects: { allHealth: 1 },
+        risk: { chance: 0.6, text: "The Lion gets up. You leave very quickly, and {name} is scraped up in the scramble.", effects: { health: -2, status: "injured" } } },
       { label: "Look at the prints at the entrance first, and decline politely", wise: true,
         text: "Plenty of paw prints going in, none at all coming out. The Fox gives you a professional nod, and points out a safer path around the mountain.",
-        effects: { allHealth: 4 } },
+        effects: { allHealth: 1 } },
       { label: "Bring the Lion a gift of food, but wait outside", cost: { food: 2 },
         text: "The Lion keeps the gift and keeps the invitation. You stay outside, and it's a very long, tense afternoon.",
-        effects: { allHealth: -2 } }
+        effects: { allHealth: -1 } }
     ] },
 
   { id: "eagle-and-the-crow", title: "The Eagle and the Crow", biome: "mountain",
@@ -734,10 +746,10 @@ const FABLES = [
         effects: {} },
       { label: "Shout up that everyone on the mountain is watching, so he'd better set him down", wise: true, rescue: true,
         text: "Nobody likes an audience. The Eagle sets the Tortoise gently on the rocks, and the Crow flaps off in a huff. The Tortoise thanks you, very slowly.",
-        effects: { allHealth: 5 } },
+        effects: { allHealth: 1 } },
       { label: "Look away",
         text: "When you look back, only the Eagle and the Crow are there, looking pleased. You decide the Tortoise got away. You decide this firmly.",
-        effects: { allHealth: -5 } }
+        effects: { allHealth: -1 } }
     ] },
 
   { id: "the-north-wind-and-the-sun", title: "The North Wind and the Sun", biome: "mountain",
@@ -753,10 +765,10 @@ const FABLES = [
     choices: [
       { label: "Push on through the wind with your head down",
         text: "Brute force against brute force. You make good time, and lose all feeling in your ears.",
-        effects: { allHealth: -6 } },
+        effects: { allHealth: -2 } },
       { label: "Bundle up tighter and wait for the Sun", wise: true,
         text: "The Wind grows weary. The Sun, rested behind a cloud, comes out so warm that you all go and bathe in a nearby stream.",
-        effects: { allHealth: 8 } },
+        effects: { allHealth: 2 } },
       { label: "Take your cloak off right away to end it",
         text: "Nobody wins, and you are very cold. {name} catches a chill.",
         effects: { status: "sick" } }
@@ -779,7 +791,7 @@ const ENCOUNTERS = [
     text: "A bush heavy with berries. They look like the friendly kind.",
     choices: [
       { label: "Pick as many as you can", text: "Your pockets are purple, but full.", effects: { food: [2, 4] } },
-      { label: "Eat some right now", text: "Delicious. Everyone perks up.", effects: { food: 1, allHealth: 4 } }
+      { label: "Eat some right now", text: "Delicious. Everyone perks up.", effects: { food: 1, allHealth: 1 } }
     ] },
 
   { id: "mushrooms", title: "A Ring of Mushrooms", biomes: ["grassland", "river", "mountain"], weight: 3, prop: "mushroom",
@@ -796,21 +808,21 @@ const ENCOUNTERS = [
     text: "A patch of healing herbs grows beside the path.",
     choices: [
       { label: "Gather them for later", text: "You tuck them into your pack.", effects: { aid: 1 } },
-      { label: "Brew a tea right now", text: "Bitter, but everyone feels better. Whoever was unwell is on the mend.", effects: { cure: true, allHealth: 4 } }
+      { label: "Brew a tea right now", text: "Bitter, but everyone feels better. Whoever was unwell is on the mend.", effects: { cure: true, allHealth: 1 } }
     ] },
 
   { id: "quiet", title: "A Quiet Stretch", biomes: "all", weight: 2,
     text: "The road is quiet for a while. Nothing tries to eat you. It's lovely.",
     choices: [
       { label: "Keep walking", text: "You make good time.", effects: {} },
-      { label: "Take a long break and a snack", text: "Feet up, snack out.", effects: { food: -1, allHealth: 6 } }
+      { label: "Take a long break and a snack", text: "Feet up, snack out.", effects: { food: -1, allHealth: 2 } }
     ] },
 
   { id: "hedge", title: "Thorny Hedge", biomes: ["grassland"], weight: 2, prop: "bush", danger: true,
     text: "A thick, thorny hedge blocks the road.",
     choices: [
-      { label: "Push straight through", text: "Scratched, but through.", effects: { allHealth: -2 },
-        risk: { chance: 0.4, text: "The hedge wins this round. {name} is cut up by the thorns.", effects: { health: -10, status: "injured" } } },
+      { label: "Push straight through", text: "Scratched, but through.", effects: { allHealth: -1 },
+        risk: { chance: 0.4, text: "The hedge wins this round. {name} is cut up by the thorns.", effects: { health: -2, status: "injured" } } },
       { label: "Go the long way around", text: "It takes ages. You eat while you walk.", effects: { food: -1 } }
     ] },
 
@@ -818,29 +830,29 @@ const ENCOUNTERS = [
     text: "An old field with a little wheat still standing at the edges.",
     choices: [
       { label: "Gather the leftovers", text: "Enough for a loaf, more or less.", effects: { food: [2, 3] } },
-      { label: "Nap in the stubble", text: "Scratchy, but restful.", effects: { allHealth: 5 } }
+      { label: "Nap in the stubble", text: "Scratchy, but restful.", effects: { allHealth: 1 } }
     ] },
 
   { id: "heat", title: "Midday Heat", biomes: ["desert"], weight: 4, prop: "cactus", danger: true,
     text: "The midday sun is fierce. The sand shimmers, and so do you.",
     choices: [
-      { label: "Press on", text: "You keep going. It is very hot.", effects: { allHealth: -8 } },
-      { label: "Wait it out in the shade of a dune", text: "You wait for the heat to pass, snacking to keep your spirits up.", effects: { food: -1, allHealth: -2 } }
+      { label: "Press on", text: "You keep going. It is very hot.", effects: { allHealth: -2 } },
+      { label: "Wait it out in the shade of a dune", text: "You wait for the heat to pass, snacking to keep your spirits up.", effects: { food: -1, allHealth: -1 } }
     ] },
 
   { id: "oasis", title: "A Tiny Oasis", biomes: ["desert"], weight: 2, prop: "palm",
     text: "A palm tree, a little shade, and a pool of real water.",
     choices: [
-      { label: "Drink and rest", text: "The best water you have ever tasted.", effects: { allHealth: 8 } },
+      { label: "Drink and rest", text: "The best water you have ever tasted.", effects: { allHealth: 2 } },
       { label: "Pick dates", text: "The palm is generous.", effects: { food: 3 } }
     ] },
 
   { id: "sandstorm", title: "Sandstorm", biomes: ["desert"], weight: 2, danger: true,
     text: "A wall of sand is rolling across the dunes toward you.",
     choices: [
-      { label: "Hunker down and cover up", text: "It passes over. Sand is now in everything.", effects: { allHealth: -5 } },
+      { label: "Hunker down and cover up", text: "It passes over. Sand is now in everything.", effects: { allHealth: -1 } },
       { label: "Try to outrun it", text: "You outrun it. Mostly.", effects: {},
-        risk: { chance: 0.5, text: "You do not outrun it. {name} takes a tumble in the blowing sand.", effects: { health: -12, status: "injured" } } }
+        risk: { chance: 0.5, text: "You do not outrun it. {name} takes a tumble in the blowing sand.", effects: { health: -2, status: "injured" } } }
     ] },
 
   { id: "fishing", title: "A Good Fishing Spot", biomes: ["river", "ocean"], weight: 3, prop: "fish",
@@ -856,16 +868,16 @@ const ENCOUNTERS = [
     text: "The path crosses the river on a line of slippery stepping stones.",
     choices: [
       { label: "Hop across carefully", text: "Hop, hop, hop. Dry feet!", effects: {},
-        risk: { chance: 0.3, text: "One stone wobbles. {name} slips and twists an ankle.", effects: { health: -8, status: "injured" } } },
+        risk: { chance: 0.3, text: "One stone wobbles. {name} slips and twists an ankle.", effects: { health: -2, status: "injured" } } },
       { label: "Walk upstream to a shallow ford", text: "A long detour. You snack on the way.", effects: { food: -1 } }
     ] },
 
   { id: "cloudy-water", title: "Cloudy Water", biomes: ["river", "desert"], weight: 1, danger: true,
     text: "You're thirsty, and the only water here looks cloudy.",
     choices: [
-      { label: "Drink it anyway", text: "It was fine! Refreshing, even.", effects: { allHealth: 4 },
+      { label: "Drink it anyway", text: "It was fine! Refreshing, even.", effects: { allHealth: 1 },
         risk: { chance: 0.45, text: "It was not fine. {name} is sick.", effects: { status: "sick" } } },
-      { label: "Go thirsty until you find better", text: "Dry mouths all round.", effects: { allHealth: -3 } }
+      { label: "Go thirsty until you find better", text: "Dry mouths all round.", effects: { allHealth: -1 } }
     ] },
 
   { id: "tidepools", title: "Tide Pools", biomes: ["ocean"], weight: 3, prop: "rock",
@@ -873,13 +885,13 @@ const ENCOUNTERS = [
     choices: [
       { label: "Gather shellfish", text: "A salty feast.", effects: { food: [2, 4] } },
       { label: "Bother the crab", text: "The crab is unimpressed.", effects: {},
-        risk: { chance: 0.5, text: "The crab pinches {name}. It seems fair.", effects: { health: -5 } } }
+        risk: { chance: 0.5, text: "The crab pinches {name}. It seems fair.", effects: { health: -1 } } }
     ] },
 
   { id: "squall", title: "Sudden Squall", biomes: ["ocean"], weight: 2, danger: true,
     text: "A squall blows in off the sea, all wind and sideways rain.",
     choices: [
-      { label: "Shelter behind the rocks", text: "Cold and cramped, but dry-ish.", effects: { allHealth: -3 } },
+      { label: "Shelter behind the rocks", text: "Cold and cramped, but dry-ish.", effects: { allHealth: -1 } },
       { label: "Keep walking the beach", text: "Wet, but you cover ground.", effects: {},
         risk: { chance: 0.4, text: "Soaked through. {name} catches a chill.", effects: { status: "sick" } } }
     ] },
@@ -888,21 +900,21 @@ const ENCOUNTERS = [
     text: "The path crosses a steep slope of loose stones.",
     choices: [
       { label: "Climb straight across", text: "Quick and only slightly terrifying.", effects: {},
-        risk: { chance: 0.4, text: "The stones slide. {name} goes with them, briefly.", effects: { health: -10, status: "injured" } } },
-      { label: "Take the slow switchbacks", text: "Slow and steady. The Tortoise would approve.", effects: { food: -1, allHealth: -2 } }
+        risk: { chance: 0.4, text: "The stones slide. {name} goes with them, briefly.", effects: { health: -2, status: "injured" } } },
+      { label: "Take the slow switchbacks", text: "Slow and steady. The Tortoise would approve.", effects: { food: -1, allHealth: -1 } }
     ] },
 
   { id: "cold", title: "Cold Wind", biomes: ["mountain"], weight: 2, danger: true,
     text: "A cold wind comes whistling down from the peaks.",
     choices: [
-      { label: "Huddle together", text: "Warmer together. Mostly.", effects: { allHealth: -4 } },
-      { label: "Build a quick fire and eat", text: "Toasty, and a little poorer in food.", effects: { food: -1, allHealth: 2 } }
+      { label: "Huddle together", text: "Warmer together. Mostly.", effects: { allHealth: -1 } },
+      { label: "Build a quick fire and eat", text: "Toasty, and a little poorer in food.", effects: { food: -1, allHealth: 1 } }
     ] },
 
   { id: "view", title: "A Wonderful View", biomes: ["mountain", "ocean"], weight: 1,
     text: "The trail opens onto a view so wide you can see the whole journey behind you.",
     choices: [
-      { label: "Stop and admire it", text: "You can see the grassland from here. It looks very small.", effects: { allHealth: 5 } },
+      { label: "Stop and admire it", text: "You can see the grassland from here. It looks very small.", effects: { allHealth: 1 } },
       { label: "Hurry along", text: "Views are for people with time.", effects: {} }
     ] },
 
@@ -913,9 +925,9 @@ const ENCOUNTERS = [
     text: "A hollow tree is dripping with honey. It is also humming. Loudly.",
     choices: [
       { label: "Smoke them out and take the honey", text: "A smoky, sticky success. The honey is wonderful.", effects: { food: 4 },
-        risk: { chance: 0.3, text: "The wasps are not fooled by smoke. {name} is stung several times.", effects: { food: 1, health: -8 } } },
+        risk: { chance: 0.3, text: "The wasps are not fooled by smoke. {name} is stung several times.", effects: { food: 1, health: -2 } } },
       { label: "Grab a handful and run", text: "Fast hands, faster feet. Sticky fingers.", effects: { food: 2 },
-        risk: { chance: 0.5, text: "The whole hollow gives chase. {name} is stung several times.", effects: { health: -8 } } },
+        risk: { chance: 0.5, text: "The whole hollow gives chase. {name} is stung several times.", effects: { health: -2 } } },
       { label: "Admire the honey from far away", text: "You admire it. It admires you back, in a threatening way.", effects: {} }
     ] },
 
@@ -923,16 +935,16 @@ const ENCOUNTERS = [
     text: "The path ahead dips into a bog. Tufts of grass make a wobbly trail across it.",
     choices: [
       { label: "Cut straight across", text: "Squelch, squelch, squelch. You are across.", effects: {},
-        risk: { chance: 0.4, text: "Up to the knees in mud. {name} gets out, but your food bag floats off.", effects: { food: -2, health: -4 } } },
+        risk: { chance: 0.4, text: "Up to the knees in mud. {name} gets out, but your food bag floats off.", effects: { food: -2, health: -1 } } },
       { label: "Hop the grass tufts", text: "You hop like a hare. Nobody has ever looked so proud.", effects: {},
-        risk: { chance: 0.25, text: "One tuft was only a hat of grass. {name} sinks in up to the waist.", effects: { health: -6 } } },
+        risk: { chance: 0.25, text: "One tuft was only a hat of grass. {name} sinks in up to the waist.", effects: { health: -2 } } },
       { label: "Walk all the way around", text: "A long walk. You snack as you go.", effects: { food: -1 } }
     ] },
 
   { id: "empty-camp", title: "An Empty Camp", biomes: ["grassland", "river"], weight: 2, prop: "campfire", danger: true,
     text: "An abandoned camp. A pot of stew is still warm. Nobody is around, and nobody answers when you call.",
     choices: [
-      { label: "Eat the stew", text: "Warm, thick and delicious. Everyone has seconds.", effects: { food: 2, allHealth: 4 },
+      { label: "Eat the stew", text: "Warm, thick and delicious. Everyone has seconds.", effects: { food: 2, allHealth: 1 },
         risk: { chance: 0.35, text: "The stew was perhaps a day or two older than it looked. {name} is sick.", effects: { status: "sick" } } },
       { label: "Take only the sealed bread", text: "Bread is bread.", effects: { food: 2 } },
       { label: "Leave everything and move on", text: "A quiet and tidy conscience.", effects: {} }
@@ -942,9 +954,9 @@ const ENCOUNTERS = [
     text: "A very large goose stands in the middle of a very small bridge. It looks you up and down.",
     choices: [
       { label: "Shoo it off", text: "The goose steps aside, offended, and honks at your back.", effects: {},
-        risk: { chance: 0.5, text: "The goose did not shoo. {name} is chased all the way off the bridge.", effects: { health: -5 } } },
+        risk: { chance: 0.5, text: "The goose did not shoo. {name} is chased all the way off the bridge.", effects: { health: -1 } } },
       { label: "Offer it some food", cost: { food: 1 }, text: "The goose accepts the toll with great dignity and steps aside.", effects: {} },
-      { label: "Wait until it gets bored", text: "It doesn't. But eventually you do, and you wade across.", effects: { allHealth: -2 } }
+      { label: "Wait until it gets bored", text: "It doesn't. But eventually you do, and you wade across.", effects: { allHealth: -1 } }
     ] },
 
   /* DESERT */
@@ -952,17 +964,17 @@ const ENCOUNTERS = [
     text: "You shake out a boot. Something shakes out of it. It has a tail, and it is not pleased.",
     choices: [
       { label: "Flick it away with a stick", text: "It scuttles off, insulted.", effects: {},
-        risk: { chance: 0.2, text: "It does not flick. {name} is stung.", effects: { health: -8, status: "sick" } } },
+        risk: { chance: 0.2, text: "It does not flick. {name} is stung.", effects: { health: -2, status: "sick" } } },
       { label: "Stomp on it", text: "Stomp! It goes quickly. Nobody feels very good about it.", effects: { allHealth: -1 },
-        risk: { chance: 0.4, text: "Stomp! It was faster. {name} is stung.", effects: { health: -8, status: "sick" } } },
+        risk: { chance: 0.4, text: "Stomp! It was faster. {name} is stung.", effects: { health: -2, status: "sick" } } },
       { label: "Pack up and move away from the spot", text: "You leave the scorpion its boot. Nothing else is lost.", effects: { allHealth: -1 } }
     ] },
 
   { id: "mirage", title: "A Shimmering Lake", biomes: ["desert"], weight: 2,
     text: "A big, blue lake shimmers at the foot of the next dune. It wasn't there a moment ago.",
     choices: [
-      { label: "Hurry toward it", text: "It's sand. Sand all the way down. You walk a long way for nothing.", effects: { allHealth: -4, food: -1 },
-        risk: { chance: 0.3, text: "It's a real pond, small and muddy and wonderful. Everyone drinks and rests.", effects: { allHealth: 8, food: 1 } } },
+      { label: "Hurry toward it", text: "It's sand. Sand all the way down. You walk a long way for nothing.", effects: { allHealth: -1, food: -1 },
+        risk: { chance: 0.3, text: "It's a real pond, small and muddy and wonderful. Everyone drinks and rests.", effects: { allHealth: 2, food: 1 } } },
       { label: "Check by throwing a stone at it", text: "The stone lands on sand. You keep your strength. Your pride's a little bruised.", effects: { allHealth: -1 } },
       { label: "Ignore it and keep on", text: "You walk on. It follows you for an hour, then gets bored.", effects: {} }
     ] },
@@ -970,16 +982,16 @@ const ENCOUNTERS = [
   { id: "dry-gully", title: "The Dry Gully", biomes: ["desert"], weight: 2, danger: true,
     text: "Dark clouds are piling up over the far hills. A dry gully makes an easy road through the dunes.",
     choices: [
-      { label: "Take the gully, quickly", text: "A smooth road. Not a drop falls.", effects: { allHealth: 2 },
-        risk: { chance: 0.35, text: "A wall of water comes down the gully from the hills! {name} clings to a rock while it rushes past, and you lose some food.", effects: { food: -2, health: -9, status: "injured" } } },
-      { label: "Take the ridge instead", text: "A long, rocky walk, and a view of the clouds going somewhere else.", effects: { allHealth: -2 } }
+      { label: "Take the gully, quickly", text: "A smooth road. Not a drop falls.", effects: { allHealth: 1 },
+        risk: { chance: 0.35, text: "A wall of water comes down the gully from the hills! {name} clings to a rock while it rushes past, and you lose some food.", effects: { food: -2, health: -2, status: "injured" } } },
+      { label: "Take the ridge instead", text: "A long, rocky walk, and a view of the clouds going somewhere else.", effects: { allHealth: -1 } }
     ] },
 
   /* RIVER */
   { id: "raft", title: "An Abandoned Raft", biomes: ["river"], weight: 2, danger: true,
     text: "An old raft is tied up at the bank, and the river runs the way you're going. It looks only a little rotten.",
     choices: [
-      { label: "Ride it downstream", text: "A lazy, lovely float. Everyone gets a rest and a bit of sun.", effects: { allHealth: 6 },
+      { label: "Ride it downstream", text: "A lazy, lovely float. Everyone gets a rest and a bit of sun.", effects: { allHealth: 2 },
         risk: { chance: 0.4, text: "The raft comes apart on a snag. Everyone swims for it, and {name} loses some food in the water.", effects: { food: -3, status: "sick" } } },
       { label: "Poke at it, then walk on", text: "It sags when you poke it. You made the right choice.", effects: {} }
     ] },
@@ -988,7 +1000,7 @@ const ENCOUNTERS = [
     text: "A deep, sticky mud bank. Mussels shine at the edge of the water.",
     choices: [
       { label: "Wade in and gather them", text: "Squelchy, but a good haul.", effects: { food: 4 },
-        risk: { chance: 0.4, text: "{name} gets stuck in the mud, and twists a knee getting out.", effects: { food: 2, health: -6, status: "injured" } } },
+        risk: { chance: 0.4, text: "{name} gets stuck in the mud, and twists a knee getting out.", effects: { food: 2, health: -2, status: "injured" } } },
       { label: "Reach with a long stick from firm ground", text: "Fewer, but safely yours.", effects: { food: 2 } },
       { label: "Not worth the mud", text: "The mud is relieved.", effects: {} }
     ] },
@@ -997,9 +1009,9 @@ const ENCOUNTERS = [
     text: "A plank bridge over a fast river. About one plank in three is missing, and the others look tired.",
     choices: [
       { label: "Run across", text: "You made it! Your heart makes it a moment later.", effects: {},
-        risk: { chance: 0.5, text: "A plank snaps. {name} falls through and lands in the river.", effects: { health: -9, status: "injured" } } },
+        risk: { chance: 0.5, text: "A plank snaps. {name} falls through and lands in the river.", effects: { health: -2, status: "injured" } } },
       { label: "Test each plank before you step", text: "Slow, careful, and perfectly fine.", effects: { food: -1 },
-        risk: { chance: 0.1, text: "Even a tested plank can be a liar. {name} drops through.", effects: { health: -7 } } },
+        risk: { chance: 0.1, text: "Even a tested plank can be a liar. {name} drops through.", effects: { health: -2 } } },
       { label: "Search for another way across", text: "Hours later, you find a fine ford. You eat while you walk.", effects: { food: -2 } }
     ] },
 
@@ -1008,9 +1020,9 @@ const ENCOUNTERS = [
     text: "The shallows are full of pale, drifting jellyfish, and the rock pools beyond are shining.",
     choices: [
       { label: "Wade straight through", text: "You pick your way between them. A tingle, no more.", effects: { food: 2 },
-        risk: { chance: 0.45, text: "The jellyfish find {name}. It stings a great deal.", effects: { health: -7, status: "sick" } } },
+        risk: { chance: 0.45, text: "The jellyfish find {name}. It stings a great deal.", effects: { health: -2, status: "sick" } } },
       { label: "Pick a path over the dry rocks", text: "Slow, rocky, and dry.", effects: { food: 1 },
-        risk: { chance: 0.15, text: "A rock is slippery. {name} takes a tumble.", effects: { health: -5 } } },
+        risk: { chance: 0.15, text: "A rock is slippery. {name} takes a tumble.", effects: { health: -1 } } },
       { label: "Leave them to their business", text: "The jellyfish drift on, serenely.", effects: {} }
     ] },
 
@@ -1020,14 +1032,14 @@ const ENCOUNTERS = [
       { label: "Gather mussels quickly", text: "A quick, sandy haul, and you're clear in time.", effects: { food: 4 },
         risk: { chance: 0.4, text: "The tide comes in faster than you thought. You wade out with some food missing, and {name} is chilled.", effects: { food: -2, status: "sick" } } },
       { label: "Cross the flats at once", text: "Dry boots and no snacks.", effects: {} },
-      { label: "Wait on high ground for the tide to turn", text: "A long, cold, boring wait.", effects: { allHealth: -3 } }
+      { label: "Wait on high ground for the tide to turn", text: "A long, cold, boring wait.", effects: { allHealth: -1 } }
     ] },
 
   { id: "sea-cave", title: "The Sea Cave", biomes: ["ocean"], weight: 2, prop: "rock", danger: true,
     text: "A sea cave in the cliffs, with something shiny winking from inside. The sea breathes in and out of the entrance.",
     choices: [
       { label: "Go in for the shiny thing", text: "A real find: a crate of tinned fish, washed in by some storm.", effects: { food: 4, aid: 1 },
-        risk: { chance: 0.4, text: "A surge fills the cave. {name} scrabbles out, bruised, and you leave a bit of food behind.", effects: { food: -1, health: -8, status: "injured" } } },
+        risk: { chance: 0.4, text: "A surge fills the cave. {name} scrabbles out, bruised, and you leave a bit of food behind.", effects: { food: -1, health: -2, status: "injured" } } },
       { label: "Look from the entrance only", text: "It's a bottle. Probably. It winks at you for a mile.", effects: {} }
     ] },
 
@@ -1036,7 +1048,7 @@ const ENCOUNTERS = [
     text: "A family of marmots watches your food pack from a rock. They are plump, and very, very patient.",
     choices: [
       { label: "Share a little food", text: "The marmots whistle thanks. It sounds like a very small fanfare.", effects: { food: -1 } },
-      { label: "Guard the pack all night", text: "A long night, but nobody touches anything.", effects: { allHealth: -2 },
+      { label: "Guard the pack all night", text: "A long night, but nobody touches anything.", effects: { allHealth: -1 },
         risk: { chance: 0.4, text: "You nod off. By morning, the marmots are plumper, and you are less fed.", effects: { food: -3 } } },
       { label: "Leave a decoy pack full of pebbles", text: "The marmots study the decoy for an hour, with respect. You are long gone.", effects: {},
         risk: { chance: 0.3, text: "The marmots can tell pebbles from pasta. They take a bit of everything.", effects: { food: -2 } } }
@@ -1046,19 +1058,19 @@ const ENCOUNTERS = [
     text: "A rope bridge sways across a deep gorge. It has been here a long time. So has the rope.",
     choices: [
       { label: "Cross one at a time", text: "One by one, you all cross. The bridge makes noises you'll remember.", effects: {},
-        risk: { chance: 0.2, text: "A rope snaps under {name}, who catches the rail and gets across, but not unscathed.", effects: { health: -10, status: "injured" } } },
+        risk: { chance: 0.2, text: "A rope snaps under {name}, who catches the rail and gets across, but not unscathed.", effects: { health: -2, status: "injured" } } },
       { label: "Cross quickly, all together", text: "Everyone pounds across at once. The bridge is not delighted.", effects: {},
-        risk: { chance: 0.45, text: "The bridge sags. {name} dangles by one hand before the others pull them over.", effects: { health: -10, status: "injured" } } },
-      { label: "Climb round the gorge the long way", text: "Two hours and a lot of switchbacks later, you're across.", effects: { food: -1, allHealth: -3 } }
+        risk: { chance: 0.45, text: "The bridge sags. {name} dangles by one hand before the others pull them over.", effects: { health: -2, status: "injured" } } },
+      { label: "Climb round the gorge the long way", text: "Two hours and a lot of switchbacks later, you're across.", effects: { food: -1, allHealth: -1 } }
     ] },
 
   { id: "thin-ice", title: "The Frozen Tarn", biomes: ["mountain"], weight: 2, danger: true,
     text: "A frozen mountain lake lies right across your path. Going around would take most of the day.",
     choices: [
       { label: "Cross the ice", text: "Crunch, creak, crunch. The ice holds.", effects: {},
-        risk: { chance: 0.35, text: "The ice cracks. {name} goes through up to the waist, and you're all quite shaken.", effects: { health: -7, status: "sick" } } },
+        risk: { chance: 0.35, text: "The ice cracks. {name} goes through up to the waist, and you're all quite shaken.", effects: { health: -2, status: "sick" } } },
       { label: "Test the ice with a long stick first", text: "Tap, tap, tap. Safe enough, in the end.", effects: { allHealth: -1 },
         risk: { chance: 0.1, text: "The ice is thin at the far edge. {name} gets a boot wet and a chill.", effects: { status: "sick" } } },
-      { label: "Walk all the way around", text: "A long, cold walk, and a lot of snacks.", effects: { food: -1, allHealth: -3 } }
+      { label: "Walk all the way around", text: "A long, cold walk, and a lot of snacks.", effects: { food: -1, allHealth: -1 } }
     ] }
 ];

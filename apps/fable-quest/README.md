@@ -33,13 +33,25 @@ refresh (Ctrl+Shift+R, or Cmd+Shift+R on a Mac).
    bring up to **3** companions you've unlocked, but **some won't travel together**
    (Hare and Tortoise, Fox and Crow). Tap a blocked one and the game tells you why.
 4. **10 days, 2 per land:** Grassland, Desert, River, Ocean, Mountain.
-   Each day has exactly **3 encounters**. Roughly **4 to 6** of a journey's 30
-   encounters are fable scenes (the Hare and the Tortoise is always one). The rest
+   Each day has exactly **3 encounters**. Roughly **2 to 5** of a journey's 30
+   encounters are fable scenes. The rest
    are everyday things: berries, mushrooms, herbs, fishing, and a lot of
    *risky choices* (wasp nests, rickety bridges, thin ice, jellyfish...).
 5. **Camp** at the end of days 1 to 9. You get **ONE action** a night: Hearty meal,
    Rest by the fire, First aid, or Forage nearby. Then everyone eats supper
    (1 food each). Anyone sick or injured who wasn't treated loses health overnight.
+
+### Health
+
+Health is counted in **whole points**, and each notch on a character's health bar is
+worth **1 health point**. The Traveler and every companion start each journey with
+**3 health** (3 notches). Events, risks, hunger and sickness take away 1 or 2 points,
+and rest, meals, herbs and first aid give back 1 or 2. Empty notches show the health
+that's missing, up to that character's maximum.
+
+A new effect, `maxHealth: 1`, raises one character's maximum health by 1 (and their
+current health by 1 too), up to `healthCap` in `SETTINGS`. No story uses it yet; it's
+there so events, perks and story unlocks can let health grow a little later on.
 6. **The end.** After day 10 you reach the mountaintop. If the Traveler's health
    hits 0 earlier, the journey is cut short (companions who run out of health just
    go home to rest). The summary lists each story as **LEARNED** or **seen**.
@@ -59,9 +71,10 @@ time, and the wise one is never in the same spot twice in a row.
 - Companions are unlocked by **learning** fables (version 1 unlocked them by just seeing
   them). Companions already unlocked in an old save stay unlocked.
 
-**The Hare and the Tortoise shows up on every journey**, somewhere in the Grassland.
-Some companions also guarantee a fable when they come along (the Tortoise always
-meets the Eagle and the Crow, for example).
+**The Hare and the Tortoise is guaranteed on a journey only when the Tortoise or the
+Hare travels with you** (somewhere in the Grassland). Otherwise it can still show up
+like any other fable. Some companions also guarantee a fable when they come along
+(the Tortoise always meets the Eagle and the Crow, for example).
 
 ## Which file do I edit?
 
@@ -94,8 +107,8 @@ Open `story.js` and find the `FABLES` list. Each fable is one block between
   choices: [
     { label: "Climb down for a soak", text: "Lovely, but a long climb out.", effects: { allHealth: 2 } },
     { label: "Lower your water skin on a rope first", wise: true,
-      text: "Cold water, and you never left the surface.", effects: { allHealth: 6 } },
-    { label: "Give up and walk on thirsty", text: "A dry afternoon.", effects: { allHealth: -4 } }
+      text: "Cold water, and you never left the surface.", effects: { allHealth: 2 } },
+    { label: "Give up and walk on thirsty", text: "A dry afternoon.", effects: { allHealth: -1 } }
   ] },
 ```
 
@@ -109,9 +122,9 @@ What the parts mean:
 - **text**: what the player reads. Write it so the Traveler is *in* the story.
 - **choices**: exactly 3, and exactly ONE with `wise: true` (the one that matches the
   lesson). The order is shuffled in the game. The top of `story.js` lists every effect
-  you can use (food, first aid, health, sick, injured, cure...).
+  you can use (food, first aid, health, max health, sick, injured, cure...).
 - Optional extras: `unlocks: "ant"` (learning it unlocks a companion), `always: true`
-  (appears every journey), `rescue: true` on a choice (counts as stepping in to help,
+  (appears every journey; no fable uses this right now), `rescue: true` on a choice (counts as stepping in to help,
   and puts a \* next to the story in the Journal), `risk` on a choice (a chance it goes
   badly), `danger: true` (the Fox can get you out of it), and `companionLines`
   (an extra sentence if that companion is in your band).
@@ -156,7 +169,7 @@ a two-frame animation. Characters should face right; the game can mirror them.
 ## Companions
 
 Companions are listed in `COMPANIONS` in `story.js` (name, sprite, perk text, and an
-optional `meets` fable that is guaranteed when they come along). A fable unlocks a
+optional `meets` fable that is guaranteed when they come along; it can be a list). A fable unlocks a
 companion with `unlocks: "id"` (you must *learn* it).
 
 **Who won't travel together:** give a companion `rivals: ["hare"]` (and an optional
@@ -174,7 +187,7 @@ In this version:
 | Tortoise | The Hare and the Tortoise | Once per run: redo a choice that went badly |
 | Hare | The Hare and the Tortoise | Once a day: dash past an encounter (but no rest for him that night) |
 | Ant | The Ant and the Cricket | Food you find +1, food you lose halved, camp foraging finds more |
-| Crane | The Wolf and the Crane | First aid heals 10 more and never uses up supplies |
+| Crane | The Wolf and the Crane | First aid heals 1 more and never uses up supplies |
 | Fox | The Lion and the Fox | Once per run: a clever way out of a dangerous encounter |
 | Crow | The Fox and the Crow | Once a day: see what the next encounter is |
 
@@ -187,10 +200,17 @@ The `SETTINGS` block at the top of `story.js` holds the numbers:
 | `campActions` | things you can do at camp each night | 1 |
 | `maxCompanions` | companions per journey | 3 |
 | `fableChancePerDay` | chance each day (without a guaranteed fable) gets a fable | 0.45 |
-| `minFables` / `maxFables` | fables per journey | 4 / 6 |
+| `minFables` / `maxFables` | fables per journey | 2 / 5 |
 | `unseenBoost` / `unlearnedBoost` | how much more often new / not-yet-learned fables show up | 3 / 2 |
 | `riskMultiplier` | scales EVERY risk chance at once (0.5 = half as risky) | 1 |
-| `mealHeal`, `restHeal`, `firstAidHeal`, `nightHeal`... | healing numbers | see file |
+| `startHealth` | health (and max health) everyone starts a journey with | 3 |
+| `healthCap` | the most a character's max health can grow to | 6 |
+| `hungryDamage` | health lost by someone who goes without supper | 1 |
+| `sickNightDamage` | health lost overnight while sick or injured and untreated | 1 |
+| `nightHeal` | a night's sleep heals anyone who is well | 1 |
+| `mealHeal` / `restHeal` | "Hearty meal" / "Rest by the fire" heal everyone | 2 / 2 |
+| `firstAidHeal` | "First aid" heals one person (and cures them) | 2 |
+| `craneFirstAidBonus` | extra healing from the Crane's first aid | 1 |
 
 Each risky choice has its own `risk: { chance: 0.3, ... }` in `story.js` (0.3 = 30%).
 The game is deliberately on the easy side. For a harder game: raise `riskMultiplier`, lower

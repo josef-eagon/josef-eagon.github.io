@@ -11,7 +11,7 @@
       A small "NEW" mark shows next to the button until the notes are opened.
 
    {
-     version: "v3",
+     version: "0.1.6",
      date: "Jan 5 2027",
      title: "A short name for this update",
      sections: [
@@ -45,7 +45,42 @@ const PATCH_WELCOME = [
 // The list of versions, NEWEST FIRST.
 const PATCH_NOTES = [
   {
-    version: "v2",
+    version: "0.1.5",
+    date: "Dec 15 2026",
+    title: "Health in whole points",
+    sections: [
+      { heading: "CHANGES", lines: [
+        "Health is now counted in whole points. Each notch on the health bar is worth 1 health point.",
+        "The Traveler and every companion start a journey with 3 health.",
+        "Events, hunger, sickness and camp healing now change health by 1 or 2 points.",
+        "Stories, perks and unlocks will be able to raise max health a little later on."
+      ] }
+    ]
+  },
+  {
+    version: "0.1.4",
+    date: "Dec 15 2026",
+    title: "Fewer fables per journey",
+    sections: [
+      { heading: "CHANGES", lines: [
+        "Each run now has 2 to 5 fables (it was 4 to 6).",
+        "The Hare and the Tortoise is no longer guaranteed every run. It is guaranteed only when the Tortoise or the Hare travels with you. Otherwise it can still show up like any other fable."
+      ] }
+    ]
+  },
+  {
+    version: "0.1.3",
+    date: "Dec 14 2026",
+    title: "Patch notes",
+    sections: [
+      { heading: "NEW", lines: [
+        "Added a Patch Notes button on the title screen.",
+        "A NEW mark shows on the button after each update until you read the notes."
+      ] }
+    ]
+  },
+  {
+    version: "0.1.2",
     date: "Dec 14 2026",
     title: "Interactive fables and more companions",
     sections: [
@@ -69,7 +104,7 @@ const PATCH_NOTES = [
     ]
   },
   {
-    version: "v1",
+    version: "0.1.1",
     date: "",            // release date not recorded
     title: "First playable release",
     sections: [

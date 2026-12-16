@@ -650,7 +650,7 @@ function newRun(name, companionIds) {
     enc: 0,
     food: SETTINGS.startFood,
     aid: SETTINGS.startAid,
-    band: [{ id: "traveler", name: name, sprite: "traveler", health: SETTINGS.maxHealth, status: "ok", gone: false }],
+    band: [{ id: "traveler", name: name, sprite: "traveler", health: SETTINGS.startHealth, maxHealth: SETTINGS.startHealth, status: "ok", gone: false }],
     plan: [],
     found: [], newFound: [], newUnlocks: [],
     learned: [], newLearned: [], lastWisePos: -1,
@@ -661,7 +661,7 @@ function newRun(name, companionIds) {
   };
   for (let i = 0; i < companionIds.length; i++) {
     const c = companionById(companionIds[i]);
-    run.band.push({ id: c.id, name: c.name, sprite: c.sprite, health: SETTINGS.maxHealth, status: "ok", gone: false });
+    run.band.push({ id: c.id, name: c.name, sprite: c.sprite, health: SETTINGS.startHealth, maxHealth: SETTINGS.startHealth, status: "ok", gone: false });
   }
   run.plan = planRun();
   finalResult = null;
@@ -681,8 +681,9 @@ function weightedPick(list, weightOf) {
 }
 
 // PLAN THE WHOLE RUN up front: 10 days x 3 encounter slots.
-// 1. Guaranteed fables (Tortoise and Hare, plus any your companions "meet")
-//    go into a random free slot in their biome.
+// 1. Guaranteed fables (the ones your companions "meet") go into a random
+//    free slot in their biome. The Hare and the Tortoise is guaranteed when
+//    the Tortoise or the Hare travels with you.
 // 2. Each other day has SETTINGS.fableChancePerDay of getting one fable
 //    (stopping at maxFables), then we top up to minFables.
 // 3. Every other slot is an everyday encounter.
@@ -714,7 +715,9 @@ function planRun() {
   const must = FABLES.filter(function (f) { return f.always; }).map(function (f) { return f.id; });
   for (let i = 1; i < run.band.length; i++) {
     const c = companionById(run.band[i].id);
-    if (c.meets && must.indexOf(c.meets) < 0) must.push(c.meets);
+    // "meets" can be one fable id or a list of fable ids.
+    const meets = !c.meets ? [] : (Array.isArray(c.meets) ? c.meets : [c.meets]);
+    for (let m = 0; m < meets.length; m++) if (must.indexOf(meets[m]) < 0) must.push(meets[m]);
   }
   for (let i = 0; i < must.length; i++) {
     const f = fableById(must[i]);
@@ -988,6 +991,12 @@ function applyEffects(fx, target) {
     report.push("Everyone: health " + (n > 0 ? "+" : "") + n);
     if (n < 0) bad = true;
   }
+  if (fx.maxHealth && who && !who.gone) {
+    const n = amount(fx.maxHealth);
+    const gained = raiseMaxHealth(who, n);
+    if (gained > 0) report.push(who.name + ": max health +" + gained + " (now " + who.maxHealth + ")");
+    else if (n > 0) report.push(who.name + ": max health is already at its limit (" + who.maxHealth + ").");
+  }
   if (fx.status && who && !who.gone) {
     who.status = fx.status;
     report.push(who.name + " is " + fx.status + ".");
@@ -1009,8 +1018,29 @@ function amount(v) {
   return v;
 }
 
+// Health is always a whole number from 0 up to the character's own max.
+// (Older in-memory values are made whole and kept inside that range.)
+function clampHealth(m) {
+  if (typeof m.maxHealth !== "number" || !isFinite(m.maxHealth)) m.maxHealth = SETTINGS.startHealth;
+  m.maxHealth = constrain(Math.round(m.maxHealth), 1, Math.max(1, SETTINGS.healthCap));
+  if (typeof m.health !== "number" || !isFinite(m.health)) m.health = m.maxHealth;
+  m.health = constrain(Math.round(m.health), 0, m.maxHealth);
+}
+
 function changeHealth(m, n) {
-  m.health = constrain(m.health + n, 0, SETTINGS.maxHealth);
+  clampHealth(m);
+  m.health = constrain(m.health + Math.round(n), 0, m.maxHealth);
+}
+
+// The "maxHealth: 1" effect: raise max health AND current health by n,
+// but never above SETTINGS.healthCap. Returns how much it really grew.
+function raiseMaxHealth(m, n) {
+  clampHealth(m);
+  const before = m.maxHealth;
+  m.maxHealth = constrain(m.maxHealth + Math.max(0, Math.round(n)), 1, Math.max(m.maxHealth, SETTINGS.healthCap));
+  const gained = m.maxHealth - before;
+  m.health = Math.min(m.maxHealth, m.health + gained);
+  return gained;
 }
 
 // Anyone at 0 health leaves the band (companions go home to rest).
@@ -1058,7 +1088,7 @@ function fillText(str) {
 /* ----- Camp ----- */
 
 function anyoneNeedsAid() {
-  return livingMembers().some(function (m) { return m.status !== "ok" || m.health < SETTINGS.maxHealth; });
+  return livingMembers().some(function (m) { return m.status !== "ok" || m.health < m.maxHealth; });
 }
 
 function campDid(key, line) {
@@ -1097,7 +1127,7 @@ function campFirstAid() {
   const m = people[0];
   const crane = hasCompanion("crane");
   if (!crane) run.aid -= 1;
-  const heal = SETTINGS.firstAidHeal + (crane ? 10 : 0);
+  const heal = SETTINGS.firstAidHeal + (crane ? SETTINGS.craneFirstAidBonus : 0);
   changeHealth(m, heal);
   const was = m.status;
   m.status = "ok";
@@ -1210,16 +1240,32 @@ function pixelFrame(x, y, w, h, col, fillCol, t) {
   rect(x + w - u, y + u, u, h - 2 * u);
 }
 
-// A meter made of separate pixel blocks (health).
-function drawPixelBar(x, y, w, h, frac, col) {
+// Health notches: ONE notch per health point. Filled notches are the
+// current health; empty notches are the missing health, up to the max.
+// Returns the width the notches take up.
+function drawHealthNotches(x, y, health, maxHealth, col) {
   const u = U();
   x = snap(x); y = snap(y);
-  pixelFrame(x, y, w, h + 2 * u, COL.dim, null, 1);
-  const innerW = snap(w) - 4 * u;
-  const blocks = Math.max(1, Math.floor(innerW / (2 * u)));
-  const filled = Math.round(constrain(frac, 0, 1) * blocks);
-  fill(col); noStroke();
-  for (let i = 0; i < filled; i++) rect(x + 2 * u + i * 2 * u, y + u, u, snap(h));
+  const n = Math.max(1, Math.round(maxHealth));
+  const cur = constrain(Math.round(health), 0, n);
+  const size = 5 * u;          // each notch is a 5x5 block of art pixels
+  const step = size + 2 * u;   // with a small gap between notches
+  noStroke();
+  for (let i = 0; i < n; i++) {
+    const nx = x + i * step;
+    if (i < cur) {
+      fill(col);
+      rect(nx, y, size, size);
+    } else {
+      // empty notch: a dim outline
+      fill(COL.dim);
+      rect(nx, y, size, u);
+      rect(nx, y + size - u, size, u);
+      rect(nx, y, u, size);
+      rect(nx + size - u, y, u, size);
+    }
+  }
+  return n * step - 2 * u;
 }
 
 // The 10-day journey bar: one block per day, a gap between biomes.
@@ -1246,12 +1292,12 @@ function drawBandRows(x, y, w) {
     const m = members[i];
     const cx = x + (i % cols) * (colW + 14);
     const cy = y + Math.floor(i / cols) * rowH;
-    const low = m.health < 30;
+    clampHealth(m);
+    const low = m.health <= 1;   // 1 or 0 health: highlight as a warning
     const col = m.gone ? COL.dim : (low ? COL.hi : COL.bright);
     const status = m.gone ? "gone home" : (m.status === "ok" ? "" : m.status);
     // Health bar first, then the name and any problem.
-    const barW = 64;
-    drawPixelBar(cx, cy + 5, barW, 6, m.gone ? 0 : m.health / SETTINGS.maxHealth, low ? COL.hi : COL.mid);
+    const barW = drawHealthNotches(cx, cy + 4, m.gone ? 0 : m.health, m.maxHealth, low ? COL.hi : COL.mid);
     txt(m.name + (status ? " (" + status + ")" : ""), cx + barW + 8, cy, 20, col, LEFT);
   }
   return y + Math.ceil(members.length / cols) * rowH;
