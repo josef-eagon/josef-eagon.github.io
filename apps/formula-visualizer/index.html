@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Formula Visualizer</title>
+  <meta name="description" content="Formula Visualizer: small interactive pictures of maths formulas, starting with Euler's formula.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Small link back to the Apps page (one folder up). -->
+  <div id="topbar"><a href="../">&larr; Apps</a></div>
+
+  <!-- p5.js puts the canvas inside this element. -->
+  <main id="stage"></main>
+
+  <noscript><p class="nojs">This app needs JavaScript turned on.</p></noscript>
+
+  <!-- Order matters:
+       1. the p5 library
+       2. theme.js  = the site's colours, in one place
+       3. euler.js  = the Euler's formula picture
+       4. sketch.js = the canvas, the controls and the input (touch, mouse, keyboard) -->
+  <script src="lib/p5.min.js"></script>
+  <script src="theme.js"></script>   <!-- theme.js = the site's colours, in one place -->
+  <script src="euler.js"></script>
+  <script src="sketch.js"></script>
+</body>
+</html>

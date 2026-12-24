@@ -1,0 +1,112 @@
+/* Page styling: the portfolio site's CRT look, copied from its style.css.
+   Green phosphor on near-black, VT323 font, the same glow, scanlines and vignette. */
+
+/* Load the font from our own folder (no internet needed). */
+@font-face {
+  font-family: "VT323";
+  src: url("assets/fonts/VT323-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+/* The site's colours (same names and values as the site's style.css). */
+:root {
+  --phosphor:     #33ff66;
+  --phosphor-dim: #1f9e44;
+  --background:   #0a0f0a;
+  --glow: 0 0 1px var(--phosphor),
+          0 0 8px color-mix(in srgb, var(--phosphor) 35%, transparent);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background-color: var(--background);
+  overflow: hidden;            /* the canvas always fits the window, so no scrolling */
+  overscroll-behavior: none;
+}
+
+body {
+  position: relative;
+  color: var(--phosphor);
+  font-family: "VT323", "Courier New", monospace;
+  font-size: 1.5rem;
+  line-height: 1.4;
+  text-shadow: var(--glow);    /* the soft phosphor glow */
+  /* Scanlines, same as the site: a dark line every 4 pixels. */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0)    0px,
+    rgba(0, 0, 0, 0)    2px,
+    rgba(0, 0, 0, 0.25) 3px,
+    rgba(0, 0, 0, 0)    4px
+  );
+}
+
+/* Small link back to the Apps page, styled like the site's links. */
+#topbar {
+  height: 30px;
+  line-height: 30px;
+  padding: 0 12px;
+  font-size: 1.25rem;
+}
+#topbar a {
+  color: var(--phosphor);
+  text-decoration: underline;  /* the site underlines its links */
+}
+#topbar a:hover, #topbar a:focus {   /* invert on hover, like the site */
+  background: var(--phosphor);
+  color: var(--background);
+  text-shadow: none;
+  outline: none;
+}
+
+#stage {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+canvas {
+  display: block;
+  touch-action: none;          /* drags move the point, not the page */
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+
+/* Keyboard users see a thin frame when the canvas has focus. */
+canvas:focus-visible {
+  outline: 2px solid var(--phosphor);
+  outline-offset: -2px;
+}
+
+.nojs { padding: 16px; }
+
+/* Vignette: edges fade darker, like curved glass, with the site's faint flicker. */
+body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 11;
+  background: radial-gradient(ellipse at center,
+              rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.6) 100%);
+  animation: flicker 6s infinite;
+}
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  48%      { opacity: 0.92; }
+  50%      { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after { animation: none; }
+}
+
+@media (max-width: 600px) {
+  body { font-size: 1.25rem; }
+}

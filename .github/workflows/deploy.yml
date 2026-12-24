@@ -44,6 +44,7 @@ jobs:
           done
           # App folders (each app lives in its own folder under apps/)
           cp -r apps/fable-quest _site/apps/
+          cp -r apps/formula-visualizer _site/apps/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
