@@ -112,7 +112,29 @@ const SETTINGS = {
   firstAidHeal: 2,          // "First aid" heals one person this much (and cures them)
   craneFirstAidBonus: 1,    // ...the Crane's first aid heals this much more (was 10 when max health was 100)
   forageFood: [2, 4],       // "Forage nearby" finds this much food
-  forageHerbChance: 0.2    // ...and maybe a first-aid herb
+  forageHerbChance: 0.2,    // ...and maybe a first-aid herb
+
+  // --- The Old Tortoise (desert village notice board) ---
+  // He is a guest, not a companion: no companion slot and no perk.
+  oldTortoiseChance: 0.35,      // chance that his notice is on the board on the last desert day (day 4). 0.35 = about 1 journey in 3
+  oldTortoiseFood: 1,           // food he eats at each supper while he travels with you
+  taleAnimalWeight: 3,          // mostly animal fables: an animal tale is this many times more likely than a non-animal one
+  taleNoEncounterWeight: 3,     // fables that have no encounter of their own in the game are this many times more likely
+  taleUnheardWeight: 4,         // tales you haven't heard yet are this many times more likely
+
+  // --- Camping by the river with the Old Tortoise, and wolves ---
+  riverWolfChance: 0.4,         // chance that wolves visit on a night you camp by the river to hear more stories. 0.4 = 2 nights in 5. Some nights nothing happens.
+  wolfPackMin: 1,               // smallest wolf pack
+  wolfPackMax: 4,               // largest wolf pack
+  wolfFoodPerWolf: 2,           // food it takes to make ONE wolf leave (a pack of 4 costs 8)
+  wolfTorchRisk: 0.15,          // chance of getting hurt fighting ONE wolf WITH a torch (needs a fire built that night)
+  wolfNoTorchRisk: 0.35,        // chance of getting hurt fighting ONE wolf WITHOUT a torch
+  wolfRiskPerExtraWolf: 0.1,    // each extra wolf in the pack adds this much to the chance of getting hurt
+  wolfHelpPerCompanion: 0.07,   // each companion with you takes this much off the chance of getting hurt
+  wolfRiskMax: 0.9,             // the chance of getting hurt never goes above this
+  wolfInjury: 1,                // health lost when hurt by a pack of 1 or 2 wolves
+  wolfInjuryBigPack: 2,         // health lost when hurt by a pack of 3 or 4 wolves
+  wolfBigPackFrom: 3            // a pack this big (or bigger) counts as a big pack
 };
 
 
@@ -131,10 +153,10 @@ const TEXT = {
 
   aloneText: "You travel alone this time. Learn fables to bring friends along on future journeys.",
 
-  win: {
-    title: "Journey's End",
-    text: "At the top of the mountain, {traveler} sits down and opens the Journal. Every story in it was going untold until you came along."
-  },
+  // Titles of the two day-10 endings. The words under them are picked from
+  // JOURNEY_ENDINGS below.
+  win: { title: "Journey's End" },
+  homeFromRoad: { title: "Back to Work" },
   lose: {
     title: "Journey Cut Short",
     text: "{traveler} is too worn out to go on and turns for home. The stories you found are safe in the Journal, and the road will still be there."
@@ -147,6 +169,72 @@ const TEXT = {
   learnedNew: "LEARNED: {moral}",
   learnedAgain: "You remembered the lesson: {moral}",
   notLearned: "You saw it, but didn't learn it. This story may come again."
+};
+
+/* -------------------------------------------------------------
+   JOURNEY ENDINGS: the short lines shown when day 10 arrives.
+
+   To add a line, copy a line in the right list and change the words.
+   Keep the quotes and the comma at the end of each line.
+     land.river / land.ocean / land.mountain: lines for the land the
+       journey ended in.
+     land.any: used if the journey ends in a land with no lines.
+     fables: one line per fable, named by the fable's id. It can show
+       up only if that fable was LEARNED on this journey.
+     tales: lines about a Tortoise Tale. They can show up only if a
+       tale was told to its end on this journey.
+   {traveler} becomes the Traveler's name, and {title} becomes the
+   tale's title.
+   ------------------------------------------------------------- */
+const JOURNEY_ENDINGS = {
+  land: {
+    river: [
+      "{traveler} listens to the frogs argue, then turns for home. \"I'll miss them at work.\"",
+      "\"The river doesn't have to be back by morning,\" {traveler} says, and starts walking home.",
+      "{traveler} fills a water skin for the road home. A frog watches, offering no help."
+    ],
+    ocean: [
+      "\"The sea is still going,\" {traveler} says. \"I have to be at work tomorrow.\"",
+      "{traveler} shakes the sand out of one boot, then the other. Some of it is coming home anyway.",
+      "A gull eyes {traveler}'s pack the whole way up the beach. It has no work to get back to."
+    ],
+    mountain: [
+      "\"Good view,\" {traveler} says at the top, and sits down for a while.",
+      "{traveler} looks back at the whole road from the top of the mountain. It looked longer from the bottom.",
+      "\"It's very quiet up here,\" {traveler} says, and ruins it."
+    ],
+    any: [
+      "{traveler} takes one last look around, then turns for home."
+    ]
+  },
+  fables: {
+    "the-hare-and-the-tortoise": "\"I thought about napping on the way home,\" {traveler} says. \"Then I thought about the Hare.\"",
+    "the-ant-and-the-cricket": "{traveler} counts what's left in the pack and thinks of the Ant. She would have brought more.",
+    "the-fox-and-the-grapes": "\"The grapes weren't sour at all,\" {traveler} says, to no one in particular.",
+    "the-nut-tree": "{traveler} finds one last walnut in a pocket, and quietly thanks the Tree.",
+    "the-wolf-and-the-crane": "{traveler} cleans the long tongs before packing them away. They earned it.",
+    "the-fox-and-the-crow": "\"Nice cloak,\" says a stranger on the road. {traveler} holds on to supper a little tighter.",
+    "the-boastful-traveler": "{traveler} decides to tell everyone at work about the trip, including the part about getting lost.",
+    "jupiter-and-the-camel": "{traveler} thinks about asking the sky for one more day off, then remembers the Camel. Ten days was plenty.",
+    "the-fly-and-the-camel": "Something buzzes in {traveler}'s hood. \"Stay as long as you like,\" {traveler} says.",
+    "the-traveler-and-the-truth": "Someone at work will ask how it went. {traveler} plans to tell the truth, and to mention that they've met.",
+    "the-fox-and-the-goat": "{traveler} passes a well on the way home, and checks for a rope first.",
+    "the-two-frogs": "{traveler} looks at a puddle for a long time before stepping over it. The careful Frog would approve.",
+    "the-child-in-the-river": "\"Help first, lecture later,\" {traveler} says. It seems worth remembering.",
+    "the-dog-and-the-ferryman": "{traveler} says thank you to the road, in case nobody else has.",
+    "the-geese-and-the-crane": "{traveler} thinks of the Geese, and decides the pack could stand to be lighter.",
+    "the-astronomer": "{traveler} stops walking, looks up at one very good star, and then starts walking again. In that order.",
+    "the-dolphin-and-the-monkey": "If anyone asks, {traveler} was rescued by a Dolphin. It is the truth, which helps.",
+    "the-driftwood": "{traveler} spots something grand in the distance and keeps walking. It's probably a stick.",
+    "the-shepherd-and-the-sea": "\"The sea looked very calm,\" {traveler} says. \"I didn't trust it for a second.\"",
+    "the-lion-and-the-fox": "{traveler} passes a cave on the way home and counts the footprints going in. Then the ones coming out.",
+    "eagle-and-the-crow": "A shadow passes overhead. {traveler} thinks of the Tortoise, and walks a little faster.",
+    "the-north-wind-and-the-sun": "The sun comes out, and {traveler} takes off the cloak without being asked."
+  },
+  tales: [
+    "{traveler} is still thinking about {title}. It was a good story, and it only took two days.",
+    "\"I should tell someone about {title},\" {traveler} says. \"But faster than the Old Tortoise did.\""
+  ]
 };
 
 
@@ -1074,3 +1162,101 @@ const ENCOUNTERS = [
       { label: "Walk all the way around", text: "A long, cold walk, and a lot of snacks.", effects: { food: -1, allHealth: -1 } }
     ] }
 ];
+
+
+/* ---------- 7. THE OLD TORTOISE (a guest) AND NIGHT VISITORS ----------
+   A GUEST travels with you for a while but is not a companion: no
+   companion slot, no perk. This block holds the words for the Old
+   Tortoise. Lines marked VERBATIM are Josef's own words: don't reword.
+   The numbers are in SETTINGS above.
+   --------------------------------------------------------------------- */
+
+const OLD_TORTOISE = {
+  name: "Old Tortoise",
+  sprite: "oldTortoise",
+
+  // The notice board in the desert village (last desert day only).
+  notice: {
+    title: "The Village Notice Board",
+    text: "A village of camps spreads out beside an oasis: tall, elegant tents with pennants on top, and palms along the water. By the path stands a notice board. One notice reads: \"Tortoise requests escort to river across desert. Great company!\" Beside the board, an extremely old tortoise waits, very slowly.",
+    stage: { props: false, actors: [
+      { sprite: "oasisPool", path: [[0, 39]], lift: -7 },
+      { sprite: "palm", path: [[0, 15]] },
+      { sprite: "palm", path: [[0, 40]], flip: true },
+      { sprite: "fancyTent", path: [[0, 8.5]] },
+      { sprite: "fancyTent", path: [[0, 18.5]] },
+      { sprite: "noticeBoard", path: [[0, 32]] },
+      { sprite: "oldTortoise", path: [[0, 46]] },
+      { sprite: "band", path: [[0, 94]], keepInside: true }
+    ] },
+    accept: "Offer to escort him",
+    acceptText: "You take the notice down. The Old Tortoise looks at you for a long moment. \"Ah... good... good. I will meet you... at dawn. I am... very good company. You will see.\"",
+    decline: "Leave the notice and walk on",
+    declineText: "You leave the notice where it hangs. The Old Tortoise watches you go, slowly, as he does everything."
+  },
+
+  joinText: "At dawn, the Old Tortoise is waiting by the path, just as he said. He falls in behind you. It will be slow going.",
+
+  taleIntroFirst: "At camp, the Old Tortoise settles down beside the fire. \"Let me... tell you... a story,\" he says, slowly. \"It is called... {title}.\"",
+  taleIntroSecond: "At camp, the Old Tortoise picks up the story where he left off. \"Now... where was I... ah, yes.\"",
+  taleIntroRiverFirst: "By the river, the Old Tortoise settles down. \"One more... story,\" he says, slowly. \"It is called... {title}.\"",
+  taleIntroRiverSecond: "The Old Tortoise goes on with the story from last night. \"Now... where was I... ah, yes.\"",
+  taleDone: "\"...and that... is the end.\" The tale is saved in your Journal, under Tortoise Tales.",
+  taleToBeContinued: "\"...to be continued...\" he says, and slowly closes his eyes.",
+  taleHalfLost: "The rest of the story stays with him. A tale heard only halfway is not saved.",
+
+  // Morning of his second day: keep going, or part ways.
+  morningChoice: {
+    title: "Day {day}: Still the Desert",
+    text: "Morning in the desert. The Old Tortoise blinks at you, slowly. \"Shall we... go on together?\" he asks. \"I have not... finished... my story.\""
+  },
+  keepGoing: "Keep going with the Old Tortoise",
+  partEarly: "Part ways here",
+  partEarlyText: "You say goodbye. The Old Tortoise nods, slowly, and turns back toward the village, to wait. You go on to the river.",
+
+  // His third day: the river.
+  riverArrive: {
+    title: "Day {day}: The River",
+    text: "On his third day with you, the Old Tortoise finally reaches the river. Reeds, frogs, and a great deal of water. He looks at the water for a long time. You can move on, or camp nearby and listen to more of his stories. Staying costs a day and supper, and staying still can attract visitors at night."
+  },
+  riverMorning: {
+    title: "Day {day}: By the River",
+    text: "Morning by the river. The Old Tortoise is still here. \"There are... more stories,\" he says, slowly. \"If you have... the time.\""
+  },
+  moveOn: "Move on",
+  campNear: "Camp nearby and listen to his stories",
+  goodbye: "I think I forgot something back at that village. Oh no...",   // VERBATIM
+  goodbyeIntro: "You say goodbye to the Old Tortoise. He thinks for a while, then says, slowly:",
+  stayDayText: "You spend the day camped by the river with the Old Tortoise. It is slow, and pleasant.",
+
+  supperLine: "The Old Tortoise eats his supper too.",
+  hungryGuest: "There wasn't enough supper for the Old Tortoise.",
+  headerTag: "with the Old Tortoise"
+};
+
+// NIGHT VISITORS: who might come to a camp at night. Right now only the
+// wolves, and only on nights camped by the river with the Old Tortoise.
+// To add another visitor later, add it to this list with its own words.
+const NIGHT_VISITORS = [
+  { id: "wolves", name: "Wolves", sprite: "wolf",
+    title: "Wolves in the Night",
+    textOne: "A wolf pads into the edge of the firelight and stares at the camp.",
+    textMany: "A pack of {n} wolves pads into the edge of the firelight and stares at the camp.",
+    quiet: "The night by the river is quiet. Nothing comes prowling.",
+    food: "Throw them food",
+    foodText: "You toss food out past the firelight. The wolves snap it up and trot away into the dark.",
+    foodTooLittle: "Throw them food (not enough food)",
+    torch: "Fight with a torch",
+    torchText: "You pull a burning branch from the fire and wave it. The wolves think better of it and slink away.",
+    torchHurt: "You wave the torch, but a wolf darts in and bites {name} before the pack gives up.",
+    noTorch: "Fight without a torch",
+    noTorchText: "You shout, stamp and swing sticks. The wolves back off.",
+    noTorchHurt: "You shout and swing sticks, but a wolf gets past and bites {name} before the pack gives up."
+  }
+];
+
+// Camp action on nights by the river: building a fire gives you a torch.
+const RIVER_FIRE = {
+  label: "Build a fire with the Old Tortoise",
+  done: "You and the Old Tortoise build a fire. Slowly. There will be a torch handy if anything comes."
+};

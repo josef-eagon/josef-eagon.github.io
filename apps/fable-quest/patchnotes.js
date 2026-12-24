@@ -45,6 +45,25 @@ const PATCH_WELCOME = [
 // The list of versions, NEWEST FIRST.
 const PATCH_NOTES = [
   {
+    version: "0.1.6",
+    date: "Dec 23 2026",
+    title: "The Old Tortoise",
+    sections: [
+      { heading: "NEW", lines: [
+        "On the last day in the desert, you may find a village of elegant tents by an oasis. A notice on the board reads: 'Tortoise requests escort to river across desert. Great company!'",
+        "If you agree, the Old Tortoise joins you at dawn. Each day he travels with you is an extra day in the desert, and there are no fable encounters while he is along. He eats 1 food at supper.",
+        "At camp on his first day he slowly tells the first half of a tale, and on his second day the second half. On the morning of his second day you can part ways, but then you miss the ending.",
+        "On his third day you reach the river. You can move on, or camp nearby to hear more stories, a day at a time, until day 10.",
+        "Some nights by the river, wolves come: a pack of 1 to 4. Throw them food (2 food per wolf), fight with a torch if you built a fire that night, or fight without one.",
+        "New Journal category: Tortoise Tales. Finished tales are saved there and can be read again. They don't count as seen or learned, and unlock no companions."
+      ] },
+      { heading: "CHANGES", lines: [
+        "Every journey still ends on day 10, because the time off is over. Extra days with the Old Tortoise mean later lands can be cut short, and there is a new ending for heading home before the mountain.",
+        "Day 10 now ends with one short random line: a comment on the land you finished in, or a brief thought about a fable you learned or a tale you heard on the journey."
+      ] }
+    ]
+  },
+  {
     version: "0.1.5",
     date: "Dec 15 2026",
     title: "Health in whole points",

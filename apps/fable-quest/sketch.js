@@ -60,6 +60,7 @@ let notice = null;       // what the morning/notice screen shows
 let camp = null;         // tonight's camp: actions left, what's been done
 let pickMsg = "";        // message on the companion screen
 let journalPage = 0;
+let journalTab = "fables";   // "fables" or "tales" (Tortoise Tales)
 let scrollX = 0;         // walking scenery scroll
 let finalResult = null;  // filled in when a run ends
 
@@ -77,7 +78,7 @@ const SAVE_KEY = "fablequest-save-v1";   // the name of our save in localStorage
    ------------------------------------------- */
 
 function freshSave() {
-  return { version: 2, journal: {}, unlocked: [], runs: 0, lastName: TEXT.names[0] };
+  return { version: 2, journal: {}, unlocked: [], runs: 0, lastName: TEXT.names[0], tales: {}, lastEnding: null };
 }
 
 function loadSave() {
@@ -94,7 +95,9 @@ function loadSave() {
           if (j[id] && typeof j[id] === "object") s.journal[id] = Object.assign({ found: true, learned: false, seen: 1, rescued: false }, j[id]);
         }
         s.unlocked = Array.isArray(data.unlocked) ? data.unlocked : [];
+        s.tales = (data.tales && typeof data.tales === "object") ? data.tales : {};
         s.runs = data.runs || 0;
+        s.lastEnding = typeof data.lastEnding === "string" ? data.lastEnding : null;   // old saves don't have it
         s.lastName = data.lastName || s.lastName;
       }
       return s;
@@ -159,8 +162,10 @@ function setup() {
   el.addEventListener("pointercancel", function () { gesture = null; });
   // Mouse wheel / trackpad scrolls the patch notes.
   el.addEventListener("wheel", function (e) {
-    if (scene !== "patchnotes") return;
-    patchScrollBy(e.deltaY * (e.deltaMode === 1 ? 20 : 1) / S);
+    const dy = e.deltaY * (e.deltaMode === 1 ? 20 : 1) / S;
+    if (scene === "patchnotes") patchScrollBy(dy);
+    else if (scene === "tale") taleScrollBy(dy);
+    else return;
     e.preventDefault();
   }, { passive: false });
   patchSeen = loadPatchSeen();
@@ -214,7 +219,10 @@ const SCENES = {
   end:        sceneEnd,
   journal:    sceneJournal,
   confirm:    sceneConfirmReset,
-  patchnotes: scenePatchNotes
+  patchnotes: scenePatchNotes,
+  story:      sceneStory,
+  tale:       sceneTale,
+  visitor:    sceneVisitor
 };
 
 function setScene(name) {
@@ -259,7 +267,7 @@ function sceneTitle() {
 
   btnCols = 1;
   addButton("Begin a journey", function () { setScene("name"); }, true, true);
-  addButton("Open the Journal", function () { journalPage = 0; setScene("journal"); });
+  addButton("Open the Journal", function () { journalTab = "fables"; journalPage = 0; setScene("journal"); });
   addButton("Patch Notes", openPatchNotes);
   patchButtonIndex = buttons.length - 1;   // so we can draw the little NEW mark on it
 }
@@ -379,7 +387,7 @@ function journeyHeader(rightText) {
   drawDayBar(X0(), y, CW);
   y += 14;
   // Supplies and band
-  y = para("Food " + run.food + "    First aid " + run.aid + "    Stories this run " + run.found.length, X0(), y, CW, 21, COL.mid);
+  y = para("Food " + run.food + "    First aid " + run.aid + "    Stories this run " + run.found.length + (guestWith() ? "    " + OLD_TORTOISE.headerTag : ""), X0(), y, CW, 21, COL.mid);
   y = drawBandRows(X0(), y + 2, CW);
   return y + 4;
 }
@@ -466,16 +474,18 @@ function sceneCamp() {
   let info = camp.left > 0
     ? (camp.total === 1 ? "You only have the energy for ONE thing tonight. Choose well." : "Things you can do tonight: " + camp.left + " of " + camp.total + ".")
     : "That's all the energy you have for tonight.";
-  info += " Supper costs " + (livingMembers().length * SETTINGS.foodPerMember) + " food.";
+  info += " Supper costs " + (livingMembers().length * SETTINGS.foodPerMember + (guestWith() ? SETTINGS.oldTortoiseFood : 0)) + " food.";
   let textH = measure(currentBiome().camp, 22) + 2 + measure(info, 21);
   for (let i = 0; i < camp.log.length; i++) textH += 1 + measure("> " + camp.log[i], 20);
   const artH = fitArt(y, textH, landscape() ? 140 : 230);
-  drawArt(y, artH, { biome: currentBiome().id, night: true, props: false, t: sceneTime(), band: bandSprites(),
-    stage: { actors: [
+  const campActors = [
       { sprite: "tent", path: [[0, 22]] },
       { sprite: "campfire", path: [[0, 52]], anim: true },
       { sprite: "band", path: [[0, 74]], flip: true }
-    ] } });
+    ];
+  if (guestWith()) campActors.push({ sprite: "oldTortoise", path: [[0, 92]], flip: true });
+  drawArt(y, artH, { biome: currentBiome().id, night: true, props: false, t: sceneTime(), band: bandSprites(),
+    stage: { actors: campActors } });
   y += artH + 8;
   y = para(currentBiome().camp, X0(), y, CW, 22, COL.bright);
   y = para(info, X0(), y + 2, CW, 21, COL.mid);
@@ -505,7 +515,8 @@ function campButtons() {
   addButton("First aid" + (crane ? " [Crane: free]" : " [1 first aid]"), campFirstAid,
     can && !camp.done.aid && (crane || run.aid > 0) && anyoneNeedsAid());
   addButton("Forage nearby", campForage, can && !camp.done.forage);
-  addButton(camp.left > 0 ? "Skip it and go to sleep" : "Go to sleep", campSleep, true, camp.left === 0);
+  if (run.dayKind === "stay") addButton(RIVER_FIRE.label, campBuildFire, can && !camp.done.fire);
+  addButton(camp.left > 0 ? "Skip it and go to sleep" : "Go to sleep", campToSleep, true, camp.left === 0);
 }
 
 function sceneNotice() {
@@ -529,12 +540,12 @@ function sceneEnd() {
   const r = finalResult;
   btnCols = landscape() ? 2 : 1;
   addButton("Back to the title", function () { setScene("title"); }, true, true);
-  addButton("Open the Journal", function () { journalPage = 0; setScene("journal"); });
+  addButton("Open the Journal", function () { journalTab = "fables"; journalPage = 0; setScene("journal"); });
   let y = header(r.title);
   const cols0 = landscape() ? 2 : 1;
   let textH = measure(r.text, 22) + 6 + 21 + 6 + Math.ceil(r.found.length / cols0) * 21 + 4 + 26 + (r.newUnlocks.length ? 50 : 0) + 26;
   const artH = fitArt(y + 2, textH, landscape() ? 110 : 150);
-  drawArt(y + 2, artH, { biome: r.won ? "mountain" : currentBiome().id, night: !r.won, t: sceneTime(), band: bandSprites(),
+  drawArt(y + 2, artH, { biome: r.won ? r.biome : currentBiome().id, night: !r.won, t: sceneTime(), band: bandSprites(),
     stage: { actors: [{ sprite: "band", path: [[0, 50]], anim: false }, { sprite: "book", path: [[0, 62, 14]] }] } });
   y += artH + 10;
   y = para(r.text, X0(), y, CW, 22, COL.bright);
@@ -559,7 +570,7 @@ function sceneEnd() {
     const names = r.newUnlocks.map(function (id) { return companionById(id).name; }).join(", ");
     y = para("New companions unlocked: " + names + "! They can join your next journey.", X0(), y + 2, CW, 21, COL.hi);
   }
-  y = para("Journal: " + learnedCount() + " learned, " + journalCount() + " seen, of " + FABLES.length, X0(), y + 4, CW, 22, COL.bright);
+  y = para("Journal: " + learnedCount() + " learned, " + journalCount() + " seen, of " + FABLES.length + (talesHeardCount() ? "   Tortoise Tales: " + talesHeardCount() + "/" + TALES.length : ""), X0(), y + 4, CW, 22, COL.bright);
 }
 
 // The Journal: every fable, collected or not, a few per page. The last
@@ -568,10 +579,11 @@ function journalPerPage() { return landscape() ? 5 : 6; }
 function journalPages() { return Math.ceil(FABLES.length / journalPerPage()) + 1; }
 
 function sceneJournal() {
+  if (journalTab === "tales") { sceneJournalTales(); return; }
   const pages = journalPages();
   journalPage = constrain(journalPage, 0, pages - 1);
   let y = header("The Traveler's Journal");
-  y = para("Learned " + learnedCount() + " / " + FABLES.length + "   Seen " + journalCount() + " / " + FABLES.length + "   * = you stepped in   (page " + (journalPage + 1) + "/" + pages + ")", X0(), y + 2, CW, 19, COL.mid);
+  y = para("Learned " + learnedCount() + " / " + FABLES.length + "   Seen " + journalCount() + " / " + FABLES.length + "   Tortoise Tales " + talesHeardCount() + " / " + TALES.length + "   (page " + (journalPage + 1) + "/" + pages + ")", X0(), y + 2, CW, 19, COL.mid);
   y += 8;
 
   if (journalPage < pages - 1) {
@@ -610,13 +622,43 @@ function sceneJournal() {
   btnCols = 2;
   addButton("Next page", function () { journalPage = (journalPage + 1) % pages; }, true, true);
   addButton("Previous page", function () { journalPage = (journalPage - 1 + pages) % pages; });
+  addButton("Tortoise Tales (" + talesHeardCount() + "/" + TALES.length + ")", function () { journalTab = "tales"; talesPage = 0; });
   addButton("Back to the title", function () { setScene("title"); });
   addButton("Reset saved progress", function () { setScene("confirm"); });
 }
 
+function sceneJournalTales() {
+  const heard = heardTales();
+  const list = TALES.filter(function (t) { return heard[t.id]; });
+  const per = landscape() ? 4 : 4;
+  const pages = Math.max(1, Math.ceil(list.length / per));
+  talesPage = constrain(talesPage, 0, pages - 1);
+
+  let y = header("Tortoise Tales");
+  y = para("Tales finished with the Old Tortoise: " + list.length + " / " + TALES.length + "   (page " + (talesPage + 1) + "/" + pages + ")", X0(), y + 2, CW, 19, COL.mid);
+  y += 8;
+
+  btnCols = landscape() ? 2 : 1;
+  if (list.length === 0) {
+    y = para("You haven't heard a complete Tortoise Tale yet. Look for his notice on a village board in the desert.", X0(), y, CW, 22, COL.dim);
+  } else {
+    y = para("Tap a tale below to read it again:", X0(), y, CW, 21, COL.bright);
+    const start = talesPage * per;
+    for (let i = start; i < Math.min(list.length, start + per); i++) {
+      const t = list[i];
+      addButton("Read: " + t.title, (function (id) { return function () { rereadTale(id); }; })(t.id));
+    }
+  }
+  if (pages > 1) {
+    addButton("Next page", function () { talesPage = (talesPage + 1) % pages; });
+    addButton("Previous page", function () { talesPage = (talesPage - 1 + pages) % pages; });
+  }
+  addButton("Back to Journal", function () { journalTab = "fables"; }, true, list.length === 0);
+}
+
 function sceneConfirmReset() {
   let y = header("Reset saved progress?");
-  y = para("This erases your Journal (" + journalCount() + " stories) and all unlocked companions in this browser. It can't be undone.", X0(), y + 8, CW, 24, COL.bright);
+  y = para("This erases your Journal (" + journalCount() + " stories, " + talesHeardCount() + " Tortoise Tales) and all unlocked companions in this browser. It can't be undone.", X0(), y + 8, CW, 24, COL.bright);
   btnCols = 1;
   addButton("No, keep everything", function () { setScene("journal"); }, true, true);
   addButton("Yes, erase it all", function () {
@@ -634,8 +676,15 @@ function companionById(id) { return COMPANIONS.filter(function (c) { return c.id
 function fableById(id) { return FABLES.filter(function (f) { return f.id === id; })[0]; }
 function encounterById(id) { return ENCOUNTERS.filter(function (e) { return e.id === id; })[0]; }
 function biomeById(id) { return BIOMES.filter(function (b) { return b.id === id; })[0]; }
+function routeBiome(route) { return BIOMES[Math.min(BIOMES.length - 1, Math.floor((route - 1) / SETTINGS.daysPerBiome))]; }
 function biomeForDay(day) { return BIOMES[Math.min(BIOMES.length - 1, Math.floor((day - 1) / SETTINGS.daysPerBiome))]; }
-function currentBiome() { return biomeForDay(run.day); }
+function currentBiome() {
+  if (run.morningKind === "extra") return biomeById("desert");
+  if (run.morningKind === "river") return biomeById("river");
+  if (run.dayKind === "extra") return biomeById("desert");
+  if (run.dayKind === "stay") return biomeById("river");
+  return routeBiome(Math.min(run.route, SETTINGS.days));
+}
 function unlockList(f) { return !f.unlocks ? [] : (Array.isArray(f.unlocks) ? f.unlocks : [f.unlocks]); }
 function hasCompanion(id) { return run && run.band.some(function (m) { return m.id === id && !m.gone; }); }
 function livingMembers() { return run.band.filter(function (m) { return !m.gone; }); }
@@ -654,10 +703,13 @@ function newRun(name, companionIds) {
     plan: [],
     found: [], newFound: [], newUnlocks: [],
     learned: [], newLearned: [], lastWisePos: -1,
+    finishedTales: [],   // titles of Tortoise Tales told to their end on this journey
     rescues: 0,
     tortoiseUsed: false, foxUsed: false, hareSkipDay: 0, crowDay: 0, crowSaw: null,
     ended: false,
-    current: null
+    current: null,
+    // Old Tortoise / route tracking (see section 9)
+    route: 1, dayKind: "travel", slots: null, guest: null, morningKind: null
   };
   for (let i = 0; i < companionIds.length; i++) {
     const c = companionById(companionIds[i]);
@@ -665,7 +717,7 @@ function newRun(name, companionIds) {
   }
   run.plan = planRun();
   finalResult = null;
-  startEncounter();
+  beginDay();
 }
 
 // Weighted random pick: things with a bigger weight come up more often.
@@ -781,6 +833,8 @@ function planRun() {
     const biomeId = biomeForDay(d).id;
     for (let s = 0; s < per; s++) if (!plan[d - 1][s]) plan[d - 1][s] = pickEncounter(biomeId);
   }
+  // 5. Sometimes, the Old Tortoise's notice is on the village board on the last desert day.
+  placeOldTortoiseNotice(plan);
   return plan;
 }
 
@@ -811,8 +865,8 @@ function choiceOrder(data, isFable) {
 }
 // Show the next planned encounter.
 function startEncounter() {
-  const slot = run.plan[run.day - 1][run.enc];
-  const data = slot.kind === "fable" ? fableById(slot.id) : encounterById(slot.id);
+  const slot = todaySlots()[run.enc];
+  const data = slot.kind === "fable" ? fableById(slot.id) : (slot.kind === "notice" ? noticeEncounterData() : encounterById(slot.id));
   const alive = livingMembers();
   run.current = { kind: slot.kind, id: slot.id, data: data, targetIndex: run.band.indexOf(random(alive)), isNew: false,
                   order: choiceOrder(data, slot.kind === "fable") };
@@ -873,6 +927,7 @@ function applyChoice(choice) {
     fx = choice.risk.effects;
   }
   bad = applyEffects(fx, run.band[run.current.targetIndex]);
+  if (choice.guest === "accept") acceptOldTortoise();
   const extra = [];
   const e = run.current;
   let notLearned = false;
@@ -912,12 +967,16 @@ function afterOutcome() {
   run.enc++;
   if (run.enc >= SETTINGS.encountersPerDay) {
     if (run.day >= SETTINGS.days) { endRun(true); return; }
-    const n = campActionsTonight();
-    camp = { left: n, total: n, done: {}, log: [], tended: {} };
-    setScene("camp");
+    enterCamp();
     return;
   }
   startEncounter();
+}
+
+function enterCamp() {
+  const n = campActionsTonight();
+  camp = { left: n, total: n, done: {}, log: [], tended: {}, fire: false };
+  setScene("camp");
 }
 
 /* ----- Companion perks ----- */
@@ -947,10 +1006,10 @@ function useHare() {
 
 function useCrow() {
   run.crowDay = run.day;
-  const next = run.plan[run.day - 1][run.enc + 1];
-  const data = next.kind === "fable" ? fableById(next.id) : encounterById(next.id);
+  const next = todaySlots()[run.enc + 1];
+  const data = next.kind === "fable" ? fableById(next.id) : (next.kind === "notice" ? noticeEncounterData() : encounterById(next.id));
   const known = next.kind !== "fable" || save.journal[next.id];
-  run.crowSaw = { day: run.day, enc: run.enc, what: next.kind === "fable" ? (known ? data.title : "a story you haven't heard") : data.title.toLowerCase() };
+  run.crowSaw = { day: run.day, enc: run.enc, what: next.kind === "fable" ? (known ? data.title : "a story you haven't heard") : (next.kind === "notice" ? "a village notice board" : data.title.toLowerCase()) };
 }
 
 /* ----- Effects ----- */
@@ -1158,7 +1217,16 @@ function campSleep() {
       report.push(m.name + " goes to bed hungry: health -" + SETTINGS.hungryDamage);
     }
   }
-  report.push("Supper for " + people.length + ". Food left: " + run.food);
+  if (guestWith()) {
+    if (run.food >= SETTINGS.oldTortoiseFood) {
+      run.food -= SETTINGS.oldTortoiseFood;
+      report.push("Supper for " + people.length + ". " + OLD_TORTOISE.supperLine + " Food left: " + run.food);
+    } else {
+      report.push("Supper for " + people.length + ". " + OLD_TORTOISE.hungryGuest + " Food left: " + run.food);
+    }
+  } else {
+    report.push("Supper for " + people.length + ". Food left: " + run.food);
+  }
   // Sickness and sleep
   for (let i = 0; i < people.length; i++) {
     const m = people[i];
@@ -1172,19 +1240,47 @@ function campSleep() {
   checkGone();
 
   const oldBiome = currentBiome();
+  const wasTravel = run.dayKind === "travel";
   run.day++;
   run.enc = 0;
-  const newBiome = currentBiome();
-  let text = "Morning comes.";
-  if (newBiome.id !== oldBiome.id) text += " " + newBiome.arrive;
+  if (wasTravel) run.route++;
+  // What kind of day is tomorrow? (Only decides the morning picture and name.)
+  const g = run.guest;
+  run.morningKind = null;
+  if (g && (g.coming || (g.with && !g.atRiver && g.days < 2))) run.morningKind = "extra";
+  if (g && g.with && !g.atRiver && g.days >= 2) run.morningKind = "river";
+  if (g && g.with && g.atRiver) run.morningKind = "river";
+  run.pendingNight = run.dayKind === "stay";
+  showMorning(oldBiome);
+}
+
+// The "Morning comes" screen for the new day.
+function showMorning(oldBiome, afterVisitor) {
   const travelerGone = traveler().gone;
+  // A stay on day 10 ends the journey after the night.
+  if (run.day > SETTINGS.days) {
+    if (travelerGone) { endRun(false); return; }
+    if (guestAtRiver()) { partAtRiver(function () { endRun(true); }); return; }
+    endRun(true);
+    return;
+  }
+  let newBiome = routeBiome(Math.min(run.route, SETTINGS.days));
+  if (run.morningKind === "extra") newBiome = biomeById("desert");
+  if (run.morningKind === "river") newBiome = biomeById("river");
+  let text = "Morning comes.";
+  if (!oldBiome || newBiome.id !== oldBiome.id) text += " " + newBiome.arrive;
+  if (run.guest && run.guest.coming) text += " " + OLD_TORTOISE.joinText;
+  if (run.pendingNight && !afterVisitor) {
+    run.pendingNight = false;
+    if (!travelerGone && nightVisitors()) return;   // the visitor screen comes first
+  }
   notice = {
     title: "Day " + run.day + ": " + newBiome.name,
     text: travelerGone ? "" : text,
     changes: report.slice(),
     art: { biome: newBiome.id, t: 0, band: bandSprites(), scroll: frameCount * 0.5,
            stage: { loop: 0, actors: [{ sprite: "band", path: [[0, 20], [3, 50]] }] } },
-    next: function () { if (travelerGone) endRun(false); else startEncounter(); }
+    next: function () { if (travelerGone) endRun(false); else beginDay(); }
   };
   setScene("notice");
 }
@@ -1195,11 +1291,15 @@ function endRun(won) {
   run.ended = true;
   save.runs = (save.runs || 0) + 1;
   writeSave();
-  const txt = won ? TEXT.win : TEXT.lose;
+  // Day 10 reached away from the mountain (extra days used up the time off): the back-to-work ending.
+  const endBiome = currentBiome();
+  const txt = !won ? TEXT.lose : (endBiome.id === "mountain" ? TEXT.win : TEXT.homeFromRoad);
+  const body = won ? pickJourneyEnding(endBiome) : txt.text;
   finalResult = {
     won: won,
+    biome: endBiome.id,
     title: txt.title,
-    text: txt.text.replace(/\{traveler\}/g, run.name),
+    text: body.replace(/\{traveler\}/g, run.name).replace(/\{land\}/g, endBiome.name),
     days: run.day,
     found: run.found.slice(),
     newFound: run.newFound.slice(),
@@ -1211,6 +1311,39 @@ function endRun(won) {
   setScene("end");
 }
 
+
+// Pick the short day-10 ending line from JOURNEY_ENDINGS (story.js).
+// Land lines for the land the journey ended in, versus fable lines for fables
+// LEARNED this journey plus tale lines if a tale was finished this journey.
+// If the story group has anything, land or story is picked 50/50, then one
+// line inside it. The line from the journey before is skipped when possible.
+function pickJourneyEnding(endBiome) {
+  const E = JOURNEY_ENDINGS;
+  const landLines = (E.land[endBiome.id] && E.land[endBiome.id].length) ? E.land[endBiome.id].slice() : E.land.any.slice();
+  const storyLines = [];
+  for (let i = 0; i < run.learned.length; i++) {
+    const line = E.fables[run.learned[i]];
+    if (line) storyLines.push(line);
+  }
+  const tales = run.finishedTales || [];
+  for (let t = 0; t < tales.length; t++) {
+    for (let k = 0; k < E.tales.length; k++) storyLines.push(E.tales[k].replace(/\{title\}/g, tales[t]));
+  }
+  const fill = function (line) { return line.replace(/\{traveler\}/g, run.name); };
+  let pool = landLines;
+  if (storyLines.length && random() < 0.5) pool = storyLines;
+  let choices = pool.filter(function (l) { return fill(l) !== save.lastEnding; });
+  if (!choices.length) {
+    // Only the last line is left in this group: try the other group before repeating.
+    const other = pool === landLines ? storyLines : landLines;
+    const alt = other.filter(function (l) { return fill(l) !== save.lastEnding; });
+    choices = alt.length ? alt : pool;
+  }
+  const picked = fill(random(choices));
+  save.lastEnding = picked;
+  writeSave();
+  return picked;
+}
 
 /* ---------- 6. DRAWING HELPERS ---------- */
 
@@ -1496,10 +1629,10 @@ let gesture = null;   // a finger/mouse press in progress on the patch notes scr
 function onPointerDown(e) {
   const p = toGame(e);
   pointer.x = p.x; pointer.y = p.y;
-  if (scene === "patchnotes") {
+  if (scene === "patchnotes" || scene === "tale") {
     // Remember where the press started; decide between tap and swipe on release.
-    gesture = { x: p.x, y: p.y, lastY: p.y, moved: false, button: buttonAt(p), onBar: patchBarHit(p) };
-    if (gesture.onBar) patchDragBar(p.y);
+    gesture = { x: p.x, y: p.y, lastY: p.y, moved: false, button: buttonAt(p), onBar: scene === "tale" ? taleBarHit(p) : patchBarHit(p) };
+    if (gesture.onBar) { if (scene === "tale") taleDragBar(p.y); else patchDragBar(p.y); }
     e.preventDefault();
     return;
   }
@@ -1510,17 +1643,18 @@ function onPointerDown(e) {
 function onPointerMove(e) {
   const p = toGame(e);
   pointer.x = p.x; pointer.y = p.y;
-  if (gesture && scene === "patchnotes") {
-    if (gesture.onBar) { patchDragBar(p.y); return; }
+  if (gesture && (scene === "patchnotes" || scene === "tale")) {
+    const scrollBy = scene === "tale" ? taleScrollBy : patchScrollBy;
+    if (gesture.onBar) { if (scene === "tale") taleDragBar(p.y); else patchDragBar(p.y); return; }
     if (Math.abs(p.y - gesture.y) > 6 || Math.abs(p.x - gesture.x) > 6) gesture.moved = true;
-    if (gesture.moved) patchScrollBy(gesture.lastY - p.y);   // swipe up = read further down
+    if (gesture.moved) scrollBy(gesture.lastY - p.y);   // swipe up = read further down
     gesture.lastY = p.y;
   }
 }
 function onPointerUp(e) {
   if (gesture) {
     // A press that didn't move is a tap: press the button it started on.
-    if (scene === "patchnotes" && !gesture.moved && !gesture.onBar && gesture.button >= 0) {
+    if ((scene === "patchnotes" || scene === "tale") && !gesture.moved && !gesture.onBar && gesture.button >= 0) {
       const rel = toGame(e);
       if (buttonAt(rel) === gesture.button) pressButton(gesture.button);
     }
@@ -1538,6 +1672,15 @@ function pressButton(i) {
 }
 
 function keyPressed() {
+  if (scene === "tale") {
+    const k = String(key).toLowerCase();
+    if (keyCode === ENTER || key === " ") { taleScroll = 0; taleView.next(); return false; }
+    if (keyCode === DOWN_ARROW || k === "s") { taleScrollBy(28); return false; }
+    if (keyCode === UP_ARROW || k === "w") { taleScrollBy(-28); return false; }
+    if (keyCode === 34) { taleScrollBy(200); return false; }
+    if (keyCode === 33) { taleScrollBy(-200); return false; }
+    return false;
+  }
   if (scene === "patchnotes") {
     const k = String(key).toLowerCase();
     const page = Math.max(40, patchView.h - 30);
@@ -1752,4 +1895,523 @@ function drawPatchNewBadge() {
   pixelFrame(x - u, y - u, w + 2 * u, h + 2 * u, COL.bg, COL.bg, 1);
   pixelFrame(x, y, w, h, COL.hi, on ? COL.hi : COL.bright, 1);
   txt(label, x + w / 2, y + (h - size) / 2 - 2, size, COL.bg, CENTER);
+}
+
+
+/* ---------- 9. THE OLD TORTOISE (guest), TORTOISE TALES, NIGHT VISITORS ----------
+   A guest travels with the band for a while but is NOT a companion:
+   no companion slot, no perk, no health bar. Only the Old Tortoise uses
+   this right now, but the guest state lives in run.guest so other ways
+   of meeting him can reuse it.
+
+   run.guest:
+     coming     true after you accept, until he joins at dawn the next day
+     with       true while he travels with you
+     atRiver    true once you reach the river with him (until you part)
+     days       how many days he has been in the party so far
+     tale       { id, half }  the tale he is telling (half = halves told so far), or null
+   run.route    which planned day of the route (run.plan) today plays.
+                Extra days with the tortoise and stays by the river don't
+                move the route forward, so later lands get cut by day 10.
+   run.dayKind  "travel", "extra" (extra desert day with him) or "stay" (camped by the river)
+   run.slots    today's 3 encounters when today isn't a planned route day
+   ------------------------------------------------------------------------------ */
+
+let story = null;        // the story screen being shown (morning choices, goodbyes...)
+let taleView = null;     // the tale screen being shown
+let visitor = null;      // the night visitor screen being shown
+let journalTale = null;  // a tale being reread from the Journal, or null
+let talesPage = 0;
+
+function guestWith() { return !!(run && run.guest && run.guest.with); }
+function guestAtRiver() { return !!(run && run.guest && run.guest.atRiver); }
+
+// Today's 3 encounter slots.
+function todaySlots() {
+  if (run.slots) return run.slots;
+  return run.plan[Math.min(run.route, run.plan.length) - 1];
+}
+
+// 3 everyday desert encounters for an extra desert day (no fables).
+function desertDaySlots() {
+  const out = [];
+  for (let i = 0; i < SETTINGS.encountersPerDay; i++) {
+    let options = ENCOUNTERS.filter(function (e) {
+      return (e.biomes === "all" || e.biomes.indexOf("desert") >= 0) && !out.some(function (o) { return o.id === e.id; });
+    });
+    out.push({ kind: "encounter", id: random(options).id });
+  }
+  return out;
+}
+
+// The biome of a planned route day.
+
+
+/* ----- Planning: put his notice on day 4 sometimes ----- */
+
+function placeOldTortoiseNotice(plan) {
+  // The last desert day.
+  let day = 0;
+  for (let d = 1; d <= SETTINGS.days; d++) if (biomeForDay(d).id === "desert") day = d;
+  if (!day) return;
+  // Decide with a hash of the planned encounters instead of random(), so the
+  // game's random sequence is untouched: runs without him play exactly as before.
+  let h = 2166136261;
+  const key = plan.map(function (row) { return row.map(function (x) { return x.kind[0] + x.id; }).join(","); }).join(";");
+  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const roll = ((h >>> 0) % 100000) / 100000;
+  if (roll >= SETTINGS.oldTortoiseChance) return;
+  const row = plan[day - 1];
+  let slots = [];
+  for (let s = 0; s < row.length; s++) if (row[s].kind !== "fable") slots.push(s);
+  if (!slots.length) for (let s = 0; s < row.length; s++) slots.push(s);
+  // Pick the slot from the hash too, so no random() call is used here.
+  row[slots[Math.floor((h >>> 0) / 100000) % slots.length]] = { kind: "notice", id: "old-tortoise" };
+}
+
+/* ----- The notice board encounter ----- */
+
+function noticeEncounterData() {
+  const n = OLD_TORTOISE.notice;
+  return { title: n.title, text: n.text, stage: n.stage,
+    choices: [
+      { label: n.accept, text: n.acceptText, effects: {}, guest: "accept" },
+      { label: n.decline, text: n.declineText, effects: {}, guest: "decline" }
+    ] };
+}
+
+function acceptOldTortoise() {
+  run.guest = { id: "oldTortoise", coming: true, with: false, atRiver: false, days: 0, tale: null, joinedDay: 0 };
+}
+
+/* ----- Tales ----- */
+
+function taleById(id) { return (typeof TALES !== "undefined" ? TALES : []).filter(function (t) { return t.id === id; })[0]; }
+function heardTales() { if (!save.tales || typeof save.tales !== "object") save.tales = {}; return save.tales; }
+function talesHeardCount() { const h = heardTales(); return TALES.filter(function (t) { return h[t.id]; }).length; }
+
+// Pick the next tale: weighted toward animal fables and fables without
+// their own encounter, and toward tales not heard yet.
+function pickTale() {
+  const list = (typeof TALES !== "undefined") ? TALES : [];
+  if (!list.length) return null;
+  const heard = heardTales();
+  const current = run.guest && run.guest.tale ? run.guest.tale.id : null;
+  const weight = function (t) {
+    let w = 1;
+    if (t.animal) w *= SETTINGS.taleAnimalWeight;
+    if (!t.inGame) w *= SETTINGS.taleNoEncounterWeight;
+    if (!heard[t.id]) w *= SETTINGS.taleUnheardWeight;
+    return w;
+  };
+  let options = list.filter(function (t) { return t.id !== current; });
+  const unheard = options.filter(function (t) { return !heard[t.id]; });
+  if (unheard.length) options = unheard;       // prefer tales not heard yet
+  return weightedPick(options, weight);
+}
+
+// Which half, if any, he tells at tonight's camp. Returns 1, 2 or 0.
+function taleHalfTonight() {
+  const g = run.guest;
+  if (!g || !g.with) return 0;
+  if (run.dayKind === "extra") return g.days === 1 ? 1 : (g.days === 2 ? 2 : 0);
+  if (run.dayKind === "stay") return (g.tale && g.tale.half === 1) ? 2 : 1;
+  return 0;
+}
+
+// Prepare tonight's tale half and show it. next = what happens after reading.
+function showTaleHalf(half, next) {
+  const g = run.guest;
+  const T = OLD_TORTOISE;
+  let intro, tale;
+  if (half === 1) {
+    tale = pickTale();
+    g.tale = { id: tale.id, half: 1 };
+    intro = (run.dayKind === "stay" ? T.taleIntroRiverFirst : T.taleIntroFirst).replace("{title}", tale.title);
+  } else {
+    tale = taleById(g.tale.id);
+    g.tale.half = 2;
+    intro = run.dayKind === "stay" ? T.taleIntroRiverSecond : T.taleIntroSecond;
+  }
+  const lines = [];
+  if (half === 2) {
+    heardTales()[tale.id] = true;
+    if (!run.finishedTales) run.finishedTales = [];
+    if (run.finishedTales.indexOf(tale.title) < 0) run.finishedTales.push(tale.title);
+    writeSave();
+    lines.push(T.taleDone);
+  } else {
+    lines.push(T.taleToBeContinued);
+  }
+  taleView = {
+    title: tale.title,
+    subtitle: "Tortoise Tale  -  " + (half === 1 ? "part 1 of 2" : "part 2 of 2"),
+    intro: intro,
+    body: half === 1 ? tale.half1 : tale.half2,
+    lines: lines,
+    art: { biome: currentBiome().id, night: true, props: false, band: bandSprites(),
+           stage: { actors: [{ sprite: "campfire", path: [[0, 50]], anim: true }, { sprite: "oldTortoise", path: [[0, 66]], flip: true }] } },
+    next: next
+  };
+  taleScroll = 0;
+  setScene("tale");
+}
+
+// After camp: tonight's tale (if any), then sleep.
+function campToSleep() {
+  const half = taleHalfTonight();
+  if (half) showTaleHalf(half, campSleep);
+  else campSleep();
+}
+
+/* ----- Mornings ----- */
+
+// Called when a new day starts (after the "Morning comes" screen), and
+// at the start of a run. Handles the tortoise's mornings, then starts the day.
+function beginDay() {
+  run.morningKind = null;
+  const g = run.guest;
+  if (g && g.coming && !g.with) {
+    g.coming = false;
+    g.with = true;
+    g.joinedDay = run.day;
+  }
+  if (g && g.with && !g.atRiver) {
+    if (g.days === 1 && run.day > g.joinedDay) {
+      // Morning of his second day: keep going, or part ways.
+      showStory({
+        title: OLD_TORTOISE.morningChoice.title.replace("{day}", run.day),
+        text: OLD_TORTOISE.morningChoice.text,
+        art: tortoiseArt("desert", false),
+        buttons: [
+          { label: OLD_TORTOISE.keepGoing, action: function () { startExtraDay(); } },
+          { label: OLD_TORTOISE.partEarly, action: partEarly }
+        ]
+      });
+      return;
+    }
+    if (g.days >= 2) {
+      // His third day: the river.
+      g.atRiver = true;
+      showRiverChoice(true);
+      return;
+    }
+    startExtraDay();
+    return;
+  }
+  if (g && g.with && g.atRiver) {
+    if (run.day >= SETTINGS.days) {
+      // Day 10 by the river: time to go home.
+      partAtRiver(function () { endRun(true); });
+      return;
+    }
+    showRiverChoice(false);
+    return;
+  }
+  startTravelDay();
+}
+
+function startExtraDay() {
+  const g = run.guest;
+  g.days++;
+  run.dayKind = "extra";
+  run.slots = desertDaySlots();
+  run.enc = 0;
+  startEncounter();
+}
+
+function startTravelDay() {
+  run.dayKind = "travel";
+  run.slots = null;
+  run.enc = 0;
+  startEncounter();
+}
+
+function partEarly() {
+  const g = run.guest;
+  const lost = g.tale && g.tale.half === 1;
+  g.with = false;
+  g.tale = null;
+  showStory({
+    title: "Parting Ways",
+    text: OLD_TORTOISE.partEarlyText + (lost ? " " + OLD_TORTOISE.taleHalfLost : ""),
+    art: tortoiseArt("desert", false),
+    buttons: [{ label: "Continue", action: startTravelDay }]
+  });
+}
+
+function showRiverChoice(arriving) {
+  run.morningKind = "river";   // the header shows the river while he is by it
+  const m = arriving ? OLD_TORTOISE.riverArrive : OLD_TORTOISE.riverMorning;
+  const buttons = [
+    { label: OLD_TORTOISE.moveOn, action: function () { partAtRiver(startTravelDay); } },
+    { label: OLD_TORTOISE.campNear, action: startStayDay }
+  ];
+  showStory({ title: m.title.replace("{day}", run.day), text: m.text, art: tortoiseArt("river", false), buttons: buttons });
+}
+
+function startStayDay() {
+  run.dayKind = "stay";
+  run.slots = null;
+  run.enc = 0;
+  showStory({
+    title: "Day " + run.day + ": Camped by the River",
+    text: OLD_TORTOISE.stayDayText,
+    art: tortoiseArt("river", false),
+    buttons: [{ label: "Continue to camp", action: function () {
+      const n = campActionsTonight();
+      camp = { left: n, total: n, done: {}, log: [], tended: {}, fire: false };
+      setScene("camp");
+    } }]
+  });
+}
+
+// Parting at the river: he says his goodbye line (verbatim).
+function partAtRiver(next) {
+  const g = run.guest;
+  const lost = g.tale && g.tale.half === 1;
+  g.with = false;
+  g.atRiver = false;
+  g.tale = null;
+  showStory({
+    title: "Goodbye, Old Tortoise",
+    text: OLD_TORTOISE.goodbyeIntro + "\n\n\"" + OLD_TORTOISE.goodbye + "\"" + (lost ? "\n\n" + OLD_TORTOISE.taleHalfLost : ""),
+    art: tortoiseArt("river", false),
+    buttons: [{ label: "Continue", action: next }]
+  });
+}
+
+function tortoiseArt(biome, night) {
+  return { biome: biome, night: night, props: biome !== "desert", band: bandSprites(),
+    stage: { actors: [{ sprite: "oldTortoise", path: [[0, 62]] }, { sprite: "band", path: [[0, 30]], flip: true }] } };
+}
+
+function showStory(s) {
+  story = s;
+  setScene("story");
+}
+
+function sceneStory() {
+  const s = story;
+  btnCols = 1;
+  s.buttons.forEach(function (b, i) { addButton(b.label, b.action, true, i === 0); });
+  let y = journeyHeader("");
+  const textH = measure(s.title, 28) + 4 + measure(s.text, 22);
+  const artH = fitArt(y, textH, landscape() ? 170 : 240);
+  s.art.t = sceneTime();
+  drawArt(y, artH, s.art);
+  y += artH + 8;
+  y = para(s.title, X0(), y, CW, 28, COL.hi);
+  para(s.text, X0(), y + 4, CW, 22, COL.bright);
+}
+
+/* ----- Camp by the river: building a fire ----- */
+
+function campBuildFire() {
+  camp.fire = true;
+  campDid("fire", RIVER_FIRE.done);
+}
+
+/* ----- Night visitors ----- */
+
+// Does the band have a torch tonight? A fire built at camp gives one.
+// (Later, a weapon from an inventory could count here too.)
+function hasTorchTonight() {
+  return !!(camp && camp.fire);
+}
+
+// Chance of getting hurt in a fight with a pack of wolves.
+function wolfFightRisk(pack, torch) {
+  let r = torch ? SETTINGS.wolfTorchRisk : SETTINGS.wolfNoTorchRisk;
+  r += (pack - 1) * SETTINGS.wolfRiskPerExtraWolf;
+  r -= (livingMembers().length - 1) * SETTINGS.wolfHelpPerCompanion;
+  return constrain(r, 0, SETTINGS.wolfRiskMax);
+}
+function wolfFoodCost(pack) { return pack * SETTINGS.wolfFoodPerWolf; }
+
+// After the night passes on a river stay: does anyone visit?
+function nightVisitors() {
+  if (run.dayKind !== "stay" || traveler().gone) return false;
+  if (random() >= SETTINGS.riverWolfChance) {
+    report.push(NIGHT_VISITORS[0].quiet);
+    return false;
+  }
+  const pack = Math.floor(random(SETTINGS.wolfPackMin, SETTINGS.wolfPackMax + 1));
+  visitor = { id: "wolves", pack: pack, result: null, morningBiome: currentBiome() };
+  setScene("visitor");
+  return true;
+}
+
+function wolves() { return NIGHT_VISITORS.filter(function (v) { return v.id === "wolves"; })[0]; }
+
+function wolfThrowFood() {
+  const w = wolves();
+  const cost = wolfFoodCost(visitor.pack);
+  run.food -= cost;
+  visitor.result = { text: w.foodText, changes: ["Food -" + cost] };
+}
+function wolfFight(torch) {
+  const w = wolves();
+  report = [];
+  const risk = wolfFightRisk(visitor.pack, torch);
+  let text = torch ? w.torchText : w.noTorchText;
+  if (random() < risk * SETTINGS.riskMultiplier) {
+    const target = random(livingMembers());
+    const dmg = visitor.pack >= SETTINGS.wolfBigPackFrom ? SETTINGS.wolfInjuryBigPack : SETTINGS.wolfInjury;
+    changeHealth(target, -dmg);
+    report.push(target.name + ": health -" + dmg);
+    text = (torch ? w.torchHurt : w.noTorchHurt).replace(/\{name\}/g, target.name);
+    checkGone();
+  }
+  visitor.result = { text: text, changes: report.slice() };
+}
+
+function sceneVisitor() {
+  const w = wolves();
+  const v = visitor;
+  btnCols = 1;
+  if (v.result) {
+    addButton("Continue", function () { visitorDone(); }, true, true);
+  } else {
+    const cost = wolfFoodCost(v.pack);
+    const afford = run.food >= cost;
+    addButton(afford ? w.food + " [" + cost + " food]" : w.foodTooLittle, wolfThrowFood, afford);
+    if (hasTorchTonight()) addButton(w.torch, function () { wolfFight(true); });
+    addButton(w.noTorch, function () { wolfFight(false); });
+  }
+  let y = journeyHeader("Night");
+  const text = v.result ? v.result.text : (v.pack === 1 ? w.textOne : w.textMany.replace("{n}", v.pack));
+  const changes = v.result ? v.result.changes : [];
+  let textH = measure(w.title, 28) + 4 + measure(text, 22);
+  changes.forEach(function (c) { textH += 1 + measure("> " + c, 20); });
+  const artH = fitArt(y, textH, landscape() ? 170 : 240);
+  const actors = [{ sprite: "campfire", path: [[0, 30]], anim: true }];
+  for (let i = 0; i < v.pack; i++) actors.push({ sprite: "wolf", path: [[0, 86 - i * 9]], flip: true, outline: true });
+  actors.push({ sprite: "oldTortoise", path: [[0, 14]] });
+  drawArt(y, artH, { biome: "river", night: true, props: false, t: sceneTime(), band: bandSprites(), stage: { actors: actors } });
+  y += artH + 8;
+  y = para(w.title, X0(), y, CW, 28, COL.hi);
+  y = para(text, X0(), y + 4, CW, 22, COL.bright);
+  changes.forEach(function (c) { y = para("> " + c, X0(), y + 1, CW, 20, COL.mid); });
+}
+
+// After the visitor leaves: the morning comes (or the journey ends).
+function visitorDone() {
+  const b = visitor && visitor.morningBiome;
+  visitor = null;
+  showMorning(b || null, true);
+}
+
+
+
+/* ----- The tale screen (scrollable, also used to reread from the Journal) ----- */
+
+let taleScroll = 0;
+let taleMaxScroll = 0;
+let taleBar = null;
+let taleViewport = null;
+
+function taleLines(maxW) {
+  const v = taleView;
+  const land = landscape();
+  const body = land ? 22 : 22;
+  const out = [];
+  const add = function (text, size, col, gap) {
+    const lines = wrapLines(text, size, maxW);
+    for (let i = 0; i < lines.length; i++) out.push({ text: lines[i], size: size, col: col, gap: i === 0 ? (gap || 0) : 0 });
+  };
+  if (v.intro) add(v.intro, body, COL.hi, 0);
+  // Keep Josef's own line breaks (poems, his notes).
+  String(v.body).split("\n").forEach(function (paraLine, i) {
+    if (paraLine.trim() === "") return;
+    add(paraLine, body, COL.bright, i === 0 ? 14 : 10);
+  });
+  (v.lines || []).forEach(function (l, i) { add(l, body, COL.mid, i === 0 ? 16 : 4); });
+  return out;
+}
+
+function sceneTale() {
+  const v = taleView;
+  btnCols = 1;
+  addButton(v.buttonLabel || "Continue", function () { taleScroll = 0; v.next(); }, true, true);
+  let y = header(v.title);
+  y = para(v.subtitle, X0(), y - 4, CW, 19, COL.mid);
+
+  const u = U();
+  const boxX = X0(), boxY = y + 6;
+  const boxW = CW, boxH = buttonsTop() - 10 - boxY;
+  pixelFrame(boxX, boxY, boxW, boxH, COL.mid, "#010402", 1);
+  const padIn = landscape() ? 16 : 12;
+  const barW = 3 * u;
+  const viewX = boxX + padIn;
+  const viewY = boxY + 4 * u + 6;
+  const barLeft = boxX + boxW - barW - 5 * u;
+  const viewW = barLeft - Math.max(14, 4 * u) - viewX;
+  const viewH = boxH - 8 * u - 12;
+  taleViewport = { x: boxX, y: boxY, w: boxW, h: boxH };
+
+  const lines = taleLines(viewW);
+  let total = 0;
+  lines.forEach(function (l) { l.h = l.size * 0.95 + 4; total += l.gap + l.h; });
+  taleMaxScroll = Math.max(0, total - viewH);
+  taleScroll = constrain(taleScroll, 0, taleMaxScroll);
+
+  const ctx = drawingContext;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(snap(boxX + 2 * u), snap(viewY - 3), snap(boxW - 4 * u), snap(viewH + 6));
+  ctx.clip();
+  let ly = viewY - taleScroll;
+  lines.forEach(function (l) {
+    ly += l.gap;
+    // Only draw a line if all of it fits: a line that runs past the bottom
+    // stays hidden (scroll for it) instead of being sliced by the box edge.
+    const fitsBelow = taleScroll >= taleMaxScroll - 0.5 || ly + l.h <= viewY + viewH + 3;
+    if (fitsBelow && ly + l.h > viewY - 4 && ly < viewY + viewH + 4) txt(l.text, viewX, ly, l.size, l.col);
+    ly += l.h;
+  });
+  ctx.restore();
+
+  const bx = boxX + boxW - barW - 4 * u;
+  const by = boxY + 4 * u;
+  const bh = boxH - 8 * u;
+  if (taleMaxScroll > 0) {
+    blockRect(bx, by, u, bh, COL.faint);
+    const thumbH = Math.max(6 * u, bh * viewH / total);
+    const ty = by + (bh - thumbH) * (taleScroll / taleMaxScroll);
+    pixelFrame(bx - u, ty, barW + 2 * u, thumbH, COL.bright, COL.bg, 1);
+    taleBar = { x: bx - u, y: by, w: barW + 2 * u, h: bh, thumbH: thumbH };
+    if (taleScroll < taleMaxScroll - 1) txt("scroll for more", boxX + boxW - 8 * u, boxY + boxH - 2, 16, COL.dim, RIGHT);
+  } else {
+    taleBar = null;
+  }
+}
+
+function taleScrollBy(dy) { taleScroll = constrain(taleScroll + dy, 0, taleMaxScroll); }
+function taleBarHit(p) {
+  if (!taleBar || taleMaxScroll <= 0) return false;
+  return p.x >= taleBar.x - 10 && p.x <= taleBar.x + taleBar.w + 8 && p.y >= taleBar.y - 4 && p.y <= taleBar.y + taleBar.h + 4;
+}
+function taleDragBar(py) {
+  if (!taleBar || taleMaxScroll <= 0) return;
+  const travel = taleBar.h - taleBar.thumbH;
+  if (travel <= 0) return;
+  taleScroll = constrain((py - taleBar.y - taleBar.thumbH / 2) / travel, 0, 1) * taleMaxScroll;
+}
+
+// Open a saved tale from the Journal.
+function rereadTale(id) {
+  const t = taleById(id);
+  journalTale = id;
+  taleView = {
+    title: t.title,
+    subtitle: "Tortoise Tale",
+    intro: "",
+    body: t.half1 + t.sep + t.half2,
+    lines: [],
+    buttonLabel: "Back to Tortoise Tales",
+    next: function () { journalTale = null; setScene("journal"); }
+  };
+  taleScroll = 0;
+  setScene("tale");
 }

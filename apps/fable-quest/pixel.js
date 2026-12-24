@@ -354,7 +354,7 @@ function drawStage(stage, t, band) {
     if (a.turnAt !== undefined && tt >= a.turnAt) flip = !flip;
 
     if (name === "band") {
-      drawBand(pos.x, pos.lift, pos.moving || a.anim, flip, band);
+      drawBand(pos.x, pos.lift, pos.moving || a.anim, flip, band, a.keepInside);
       continue;
     }
     if (!spriteImgs[name]) continue;
@@ -364,6 +364,7 @@ function drawStage(stage, t, band) {
     const w = spriteW(name), h = spriteH(name);
     const x = Math.round(AW * pos.x / 100 - w / 2);
     const y = feetY() - Math.round(pos.lift) - h + 1;
+    if (a.outline) spriteOutline(name, x, y, frame, flip);
     sprite(name, x, y, frame, flip);
     if (a.above && tt >= a.above.from && tt < a.above.to) {
       const bobUp = Math.floor(tt * 2) % 2;
@@ -402,20 +403,45 @@ function actorPos(a, tt) {
 }
 
 // The Traveler with any companions walking behind (in a little row).
-function drawBand(xPct, lift, moving, flip, band) {
+// Draw a dark outline (1 art pixel) around a sprite, so it stands out
+// against bright ground.
+function spriteOutline(name, x, y, frame, flip) {
+  const frames = SPRITES[name];
+  if (!frames) return;
+  const rows = frames[(frame || 0) % frames.length];
+  const w = rows[0].length, h = rows.length;
+  const solid = function (xx, yy) {
+    if (xx < 0 || yy < 0 || xx >= w || yy >= h) return false;
+    const ch = rows[yy][flip ? w - 1 - xx : xx];
+    return ch !== undefined && ch !== "." && !!PALETTE[ch];
+  };
+  for (let yy = -1; yy <= h; yy++) {
+    for (let xx = -1; xx <= w; xx++) {
+      if (solid(xx, yy)) continue;
+      if (solid(xx - 1, yy) || solid(xx + 1, yy) || solid(xx, yy - 1) || solid(xx, yy + 1)) {
+        pixRect(x + xx, y + yy, 1, 1, PALETTE["0"]);
+      }
+    }
+  }
+}
+
+// keepInside: slide the whole band left or right so nobody is cut off at an edge.
+function drawBand(xPct, lift, moving, flip, band, keepInside) {
   const members = (band && band.length) ? band : [{ sprite: "traveler" }];
   const gap = 3;
   let total = 0;
   for (let i = 0; i < members.length; i++) total += spriteW(members[i].sprite) + gap;
   total -= gap;
+  let center = AW * xPct / 100;
+  if (keepInside) center = constrain(center, 1 + total / 2, AW - 1 - total / 2);
   // The Traveler leads: rightmost when facing right, leftmost when facing left.
-  let x = Math.round(AW * xPct / 100 + total / 2);
+  let x = Math.round(center + total / 2);
   for (let i = 0; i < members.length; i++) {
     const name = members[i].sprite;
     const w = spriteW(name), h = spriteH(name);
     const frames = spriteImgs[name] ? spriteImgs[name].length : 1;
     const frame = moving ? (Math.floor(frameCount / 6) + i) % frames : 0;
-    const drawX = flip ? Math.round(AW * xPct / 100 - total / 2) + (Math.round(AW * xPct / 100 + total / 2) - x) : x - w;
+    const drawX = flip ? Math.round(center - total / 2) + (Math.round(center + total / 2) - x) : x - w;
     sprite(name, drawX, feetY() - Math.round(lift) - h + 1, frame, flip);
     x -= w + gap;
   }

@@ -1,4 +1,4 @@
-# Fable Quest (version 2)
+# Fable Quest (version 0.1.6)
 
 A small pixel-art journey game built from Josef Eagon's fables (@josefeagon).
 The Traveler sets out on a 10-day quest to find the stories that go untold.
@@ -52,7 +52,35 @@ that's missing, up to that character's maximum.
 A new effect, `maxHealth: 1`, raises one character's maximum health by 1 (and their
 current health by 1 too), up to `healthCap` in `SETTINGS`. No story uses it yet; it's
 there so events, perks and story unlocks can let health grow a little later on.
-6. **The end.** After day 10 you reach the mountaintop. If the Traveler's health
+### The Old Tortoise
+
+Sometimes, on the **last desert day (day 4)**, you pass a desert village of elegant
+tents by an oasis, with a notice board: *"Tortoise requests escort to river across
+desert. Great company!"* If you agree, the **Old Tortoise** meets you at dawn and
+travels with you from day 5. He is a **guest**, not a companion: he takes no
+companion slot and has no perk, and he is not the Tortoise from the race.
+
+- **Each day with him is an extra day in the desert.** Days 5 and 6 are extra desert
+  days, and on day 7 (his third day) you reach the river. There are **no fable
+  encounters** while he is with you; everyday desert encounters carry on.
+- He eats **1 food** at each supper.
+- At camp on his first day he slowly tells the **first half** of a tale, and on his
+  second day the **second half** of the same tale. On the morning of day 6 you can
+  **part ways**: he goes back to the village to wait, you go on to the river, and the
+  ending is missed.
+- At the river you can **move on**, or **camp nearby** to hear more stories. Each stay
+  takes a whole day and supper, and tells another half tale. Some nights **wolves**
+  come, a pack of 1 to 4. You can throw them food (2 food per wolf), fight with a
+  torch (only if you built a fire that night, using the night's camp action), or
+  fight without one. More wolves are riskier; more companions help.
+- Every journey still ends on **day 10**, because the Traveler is on time off and has
+  to get back to work. Lands stay in order, so extra days cut later lands short.
+
+**Tortoise Tales** are a separate category in the Journal. A tale is saved there only
+when you hear both halves, and you can read it again. Tales don't count as seen or
+learned, and unlock no companions. The tales are in `tales.js`.
+
+6. **The end.** On day 10 the journey ends, on the mountaintop or wherever you've got to. If the Traveler's health
    hits 0 earlier, the journey is cut short (companions who run out of health just
    go home to rest). The summary lists each story as **LEARNED** or **seen**.
 
@@ -81,6 +109,7 @@ like any other fable. Some companions also guarantee a fable when they come alon
 | File | What's in it | Edit it? |
 | --- | --- | --- |
 | `story.js` | All the words and numbers: settings, biomes, companions, fables, everyday encounters | **Yes, this is the main one** |
+| `tales.js` | The Tortoise Tales: published fables the Old Tortoise tells, each split into two halves | Yes, to add or fix a tale |
 | `patchnotes.js` | The patch notes: what changed in each version | Yes, to add a new update (see below) |
 | `sprites.js` | The pixel art, drawn with text characters | Yes, to draw new characters |
 | `pixel.js` | Draws the backdrops and runs the "stage" that animates fable scenes | Only to change how lands look |
@@ -211,6 +240,16 @@ The `SETTINGS` block at the top of `story.js` holds the numbers:
 | `mealHeal` / `restHeal` | "Hearty meal" / "Rest by the fire" heal everyone | 2 / 2 |
 | `firstAidHeal` | "First aid" heals one person (and cures them) | 2 |
 | `craneFirstAidBonus` | extra healing from the Crane's first aid | 1 |
+| `oldTortoiseChance` | chance his notice is on the board on the last desert day | 0.35 |
+| `oldTortoiseFood` | food the Old Tortoise eats at each supper | 1 |
+| `taleAnimalWeight` / `taleNoEncounterWeight` / `taleUnheardWeight` | how much he prefers animal fables / fables without their own encounter / tales not heard yet | 3 / 3 / 4 |
+| `riverWolfChance` | chance wolves visit on a night camped by the river | 0.4 |
+| `wolfPackMin` / `wolfPackMax` | wolf pack size | 1 / 4 |
+| `wolfFoodPerWolf` | food to make one wolf leave | 2 |
+| `wolfTorchRisk` / `wolfNoTorchRisk` | chance of getting hurt fighting one wolf, with / without a torch | 0.15 / 0.35 |
+| `wolfRiskPerExtraWolf` | extra chance of getting hurt for each extra wolf | 0.1 |
+| `wolfHelpPerCompanion` | chance of getting hurt taken off for each companion | 0.07 |
+| `wolfInjury` / `wolfInjuryBigPack` | health lost when hurt by 1-2 wolves / 3-4 wolves | 1 / 2 |
 
 Each risky choice has its own `risk: { chance: 0.3, ... }` in `story.js` (0.3 = 30%).
 The game is deliberately on the easy side. For a harder game: raise `riskMultiplier`, lower
