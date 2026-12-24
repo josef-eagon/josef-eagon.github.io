@@ -2,6 +2,7 @@ title: The Eagle and the Fox
 date: 2026-07-02
 x: https://x.com/josefeagon/status/2072692368827179342
 order: 65
+media: the-eagle-and-the-fox.mp4
 ---
 The mighty would be wise to fear the humble. 
 
