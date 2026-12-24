@@ -50,6 +50,12 @@ APPS_FILE = APPS_DIR / "apps.txt"
 #   True  — show the date on the stories list and on each fable page
 SHOW_DATES = False
 
+# Show an "original post on X" link under each fable's title?  The links
+# always stay in the fables/*.txt files; this only hides or shows them.
+#   False — don't display the links (the current setting)
+#   True  — show the link on each fable page that has one
+SHOW_X_LINKS = False
+
 # How to order the stories list:
 #   "alpha"  — A to Z by title, skipping a leading "The", "A", or "An"
 #              (so "The Fox and the Grapes" sits with the F's, like a library)
@@ -346,13 +352,13 @@ def page_shell(title: str, body: str, extra_script: bool = False, root: str = ".
 def meta_line(fable: dict) -> str:
     """The dim line under the title: date and/or the link to the original post.
 
-    When SHOW_DATES is False, the date is omitted and the X link (if any)
-    is shown on its own, with no leftover dot or 'written' label.
+    SHOW_DATES and SHOW_X_LINKS each control their own part. With both off,
+    there is no line at all.
     """
     parts = []
     if SHOW_DATES:
         parts.append("written " + html.escape(fable["date"]))
-    if fable["x"]:
+    if SHOW_X_LINKS and fable["x"]:
         url = html.escape(fable["x"], quote=True)
         parts.append(f'<a href="{url}">original post on X</a>')
     if not parts:

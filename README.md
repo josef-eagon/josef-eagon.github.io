@@ -73,15 +73,16 @@ oho! a short afterword, if there is one
 
 - `title` is the heading on the page. You can write it naturally; the site shows it in title case (major words capitalized, small words like "a", "and", and "the" left lowercase unless they're the first word).
 - `date` is when this version was posted, as YYYY-MM-DD (year-month-day).
-- `x` is the link to the original post on X. You can leave this line out if there isn't one.
+- `x` is the link to the original post on X. It's kept for your records and isn't shown on the page (see `SHOW_X_LINKS` below). You can leave this line out if there isn't one.
 - `order` is just a number to remember the original sequence (01, 02, 03…). It is not shown on the site; it is only used if you switch the stories list back to “newest first” (see the toggles below).
 - Everything below `---` is the fable, copied exactly, including line breaks and the `— — — — —` coda divider if there is one. Typos and all — the site won't "correct" anything.
 
 ## Dates and the order of the list
 
-Near the top of `build.py` there are two easy settings. Change one, save the file, then run `python3 build.py`.
+Near the top of `build.py` there are three easy settings. Change one, save the file, then run `python3 build.py`.
 
 - `SHOW_DATES = False` hides the dates on the stories list and on each fable page. The dates stay in the fable files, so nothing is lost. To show them again, change it to `True` and rebuild.
+- `SHOW_X_LINKS = False` hides the "original post on X" link on each fable page. The links stay in the fable files. To show them again, change it to `True` and rebuild.
 - `SORT = "alpha"` lists the fables A to Z by title, ignoring a leading “The”, “A”, or “An” (so “The Fox and the Grapes” sits with the F’s, like a library catalogue). To go back to newest-first, change it to `SORT = "newest"`.
 
 ## How to add a picture or video
