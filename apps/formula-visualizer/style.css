@@ -47,10 +47,53 @@ body {
 
 /* Small link back to the Apps page, styled like the site's links. */
 #topbar {
-  height: 30px;
-  line-height: 30px;
-  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+  padding: 3px 12px;
   font-size: 1.25rem;
+}
+#topbar a { white-space: nowrap; }
+
+/* The formula menu, on the right of the top bar. */
+#picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+#picker label { color: var(--phosphor-dim); text-shadow: none; }   /* dim, like the site's notes */
+#formula-select {
+  font-family: inherit;
+  font-size: 1.25rem;          /* 20px: at least 16px, so phones don't zoom in */
+  color: var(--phosphor);
+  background-color: var(--background);
+  border: 1px solid var(--phosphor-dim);   /* same thin frame as the Play button */
+  border-radius: 0;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--phosphor) 30%, transparent);
+  min-height: 44px;            /* easy to tap */
+  max-width: 100%;
+  padding: 0 28px 0 8px;
+  cursor: pointer;
+  /* a small green arrow instead of the browser's own */
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--phosphor) 50%),
+                    linear-gradient(135deg, var(--phosphor) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 10px) 50%;
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+}
+#formula-select:focus-visible {
+  outline: 2px solid var(--phosphor);
+  outline-offset: 2px;
+}
+/* The open list (drawn by the browser) also uses the site's colours. */
+#formula-select option {
+  color: var(--phosphor);
+  background-color: var(--background);
 }
 #topbar a {
   color: var(--phosphor);

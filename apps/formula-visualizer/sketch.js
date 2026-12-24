@@ -1,21 +1,49 @@
-// sketch.js - sets up the canvas, the controls, and touch / mouse / keyboard input.
-// The Euler picture itself is drawn by euler.js.
+// sketch.js - sets up the canvas, the shared controls (play/pause and speed),
+// the formula menu, and touch / mouse / keyboard input.
+// The picture of each formula is drawn by its own file (euler.js, ...).
+//
+// Every formula file adds one object to the FORMULAS list (see theme.js).
+// sketch.js runs whichever one is chosen in the menu. A formula object has:
+//   name        text shown in the menu
+//   reset()     start again from the beginning, ending any drag
+//   layout(w, h) work out positions for a canvas of this size
+//   update(dt)  advance the animation by dt milliseconds (only called while playing)
+//   draw()      draw the formula's picture
+//   controls    optional: extra controls the formula draws and handles itself
+//   press(x, y), drag(x, y), release()   optional: pointer on the picture
+//   keyPressed() optional: keys for the formula; return true if the key was used
+// and it reads the shared "playing" and "speed" below.
 
-// ---------- the state of the app ----------
-let angle = 0;            // x, in radians. It keeps growing past 2pi (the readout wraps it).
-let playing = true;       // is the point moving by itself?
-let speed = 1;            // 1 = one full turn every 8 seconds
-const BASE_SPEED = Math.PI * 2 / 8;   // radians per second at speed 1
+// ---------- shared state ----------
+let playing = true;       // is the animation running by itself?
+let speed = 1;            // speed multiplier chosen with the slider
 const MIN_SPEED = 0.25, MAX_SPEED = 3;
 
-let L;                    // layout worked out by eulerLayout()
-let dragging = false;     // dragging the point around the circle?
+let current;              // the formula being shown (one of FORMULAS)
 let slidingSpeed = false; // dragging the speed slider?
-let dragOffset = 0;       // keeps the point from jumping when you grab it a bit off-centre
-let lastDragAngle = 0;
-let wasPlaying = false;
 let font;
 const mouseHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+// ---------- shared layout: text sizes and the bottom row of controls ----------
+// Worked out the same way for every formula, so the controls stay in one place.
+let ui;
+
+function uiLayout(W, H) {
+  const pad = Math.max(8, Math.round(Math.min(W, H) * 0.025));
+  const s = Math.min(W, H);
+  const u = {
+    W, H, pad,
+    fsReadout: constrain(Math.round(s * 0.058), 19, 32),
+    fsSmall:   constrain(Math.round(s * 0.045), 15, 22),
+  };
+  // Controls along the bottom: a play/pause button and a speed slider.
+  u.ctrlH = 48;                                   // touch target height
+  u.ctrlY = H - pad - u.ctrlH;
+  u.play = { x: pad, y: u.ctrlY, w: constrain(Math.round(W * 0.3), 112, 150), h: u.ctrlH };
+  const sx = u.play.x + u.play.w + Math.max(24, Math.round(W * 0.05));
+  u.speed = { x: sx, y: u.ctrlY, w: W - pad - sx - 10, h: u.ctrlH };
+  return u;
+}
 
 // ---------- p5 setup ----------
 
@@ -28,21 +56,27 @@ function setup() {
   const c = createCanvas(size.w, size.h);
   c.parent('stage');
   c.elt.setAttribute('tabindex', '0');       // so the canvas can take keyboard focus
-  c.elt.setAttribute('aria-label', 'Euler formula visualizer');
+  c.elt.setAttribute('aria-label', 'Formula visualizer');
   textFont(font);
-  L = eulerLayout(width, height);
+  buildMenu();
+  selectFormula(0);
 }
 
-// The canvas fills the window under the "Apps" bar.
+// The canvas fills the window under the top bar.
 function stageSize() {
   const bar = document.getElementById('topbar');
   return { w: windowWidth, h: windowHeight - bar.offsetHeight };
 }
 
+function layoutAll() {
+  ui = uiLayout(width, height);
+  current.layout(width, height);
+}
+
 function windowResized() {
   const size = stageSize();
   resizeCanvas(size.w, size.h);
-  L = eulerLayout(width, height);
+  layoutAll();
 }
 
 function draw() {
@@ -50,20 +84,56 @@ function draw() {
   // the canvas and the screen looks the same as the site.
   clear();
 
-  // Move the point while playing (deltaTime is milliseconds since the last frame).
-  if (playing && !dragging) {
-    angle += BASE_SPEED * speed * Math.min(deltaTime, 100) / 1000;
-  }
+  if (playing) current.update(Math.min(deltaTime, 100));
 
-  drawEulerHeader(L, angle);
-  drawEuler(L, angle);
+  current.draw();
+  if (current.controls) current.controls.draw();
   drawControls();
 }
 
-// ---------- controls ----------
+// ---------- formula menu ----------
+
+const menu = document.getElementById('formula-select');
+
+// The menu lists every registered formula, in the order the files are loaded.
+function buildMenu() {
+  FORMULAS.forEach((f, i) => {
+    const option = document.createElement('option');
+    option.value = i;
+    option.textContent = f.name;
+    menu.appendChild(option);
+  });
+  menu.addEventListener('change', () => selectFormula(Number(menu.value)));
+}
+
+// Show a formula from its beginning. Speed stays as it is.
+function selectFormula(i) {
+  if (current && current.release) current.release();   // end any drag in progress
+  canvasPointer = false;
+  slidingSpeed = false;
+  current = FORMULAS[i];
+  menu.value = i;
+  playing = true;
+  current.reset();
+  layoutAll();
+  updateCanvasLabel();
+}
+
+// Tell screen readers which formula the canvas shows.
+function updateCanvasLabel() {
+  document.querySelector('canvas').setAttribute('aria-label', current.name + ' visualizer');
+}
+
+// While the menu (or another page control) has focus, keys belong to it.
+function menuHasFocus() {
+  const el = document.activeElement;
+  return el && el !== document.body && el.tagName !== 'CANVAS';
+}
+
+// ---------- shared controls ----------
 
 function drawControls() {
-  const p = L.play, s = L.speed;
+  const p = ui.play, s = ui.speed;
   // Invert the button while a mouse hovers over it, like the site's links.
   // Only for a real mouse: after a tap, phones leave the pointer on the button.
   const hoverPlay = mouseHover && inside(p, mouseX, mouseY);
@@ -89,7 +159,7 @@ function drawControls() {
     triangle(ix, cyb - 10, ix, cyb + 10, ix + 15, cyb);
   }
   if (!hoverPlay) glowOn(8);
-  textSize(L.fsReadout);
+  textSize(ui.fsReadout);
   textAlign(LEFT, CENTER);
   text(playing ? 'Pause' : 'Play', ix + 24, cyb + 1);
   glowOff();
@@ -111,7 +181,7 @@ function drawControls() {
   // Label above the slider, in the site's dim green.
   noStroke();
   fill(THEME.phosphorDim);
-  textSize(L.fsSmall);
+  textSize(ui.fsSmall);
   textAlign(LEFT, BOTTOM);
   const label = speed.toFixed(2).replace(/\.?0+$/, '');
   text('speed ' + label + 'x', s.x, s.y + 4);
@@ -124,34 +194,19 @@ function inside(b, x, y, grow = 0) {
 }
 
 function onSpeedSlider(x, y) {
-  return inside({ x: L.speed.x - 14, y: L.speed.y, w: L.speed.w + 28, h: L.speed.h }, x, y);
+  return inside({ x: ui.speed.x - 14, y: ui.speed.y, w: ui.speed.w + 28, h: ui.speed.h }, x, y);
 }
 
 function setSpeedFromX(x) {
-  const t = constrain((x - L.speed.x) / L.speed.w, 0, 1);
+  const t = constrain((x - ui.speed.x) / ui.speed.w, 0, 1);
   speed = MIN_SPEED + t * (MAX_SPEED - MIN_SPEED);
   speed = Math.round(speed * 20) / 20;          // steps of 0.05
-}
-
-// Angle of the pointer around the circle's centre (maths angle, counter-clockwise).
-function pointerAngle(x, y) {
-  return Math.atan2(L.cy - y, x - L.cx);
-}
-
-// Move "angle" so that its position on the circle becomes "target",
-// taking the short way round. This keeps the wave smooth across the 0 / 2pi seam.
-function turnTo(target) {
-  let diff = target - lastDragAngle;
-  while (diff > PI) diff -= TWO_PI;
-  while (diff < -PI) diff += TWO_PI;
-  angle += diff;
-  lastDragAngle = target;
 }
 
 // ---------- pointer input (mouse and touch both come through here) ----------
 
 function pressAt(x, y) {
-  if (inside(L.play, x, y)) {
+  if (inside(ui.play, x, y)) {
     playing = !playing;
     return;
   }
@@ -160,41 +215,27 @@ function pressAt(x, y) {
     setSpeedFromX(x);
     return;
   }
-  // Anywhere else: grab the point. It jumps to the finger's direction,
-  // unless the finger lands close to the point, in which case it keeps its offset.
-  dragging = true;
-  wasPlaying = playing;
-  playing = false;
-  const a = pointerAngle(x, y);
-  const current = ((angle % TWO_PI) + TWO_PI) % TWO_PI;
-  let off = a - current;
-  while (off > PI) off -= TWO_PI;
-  while (off < -PI) off += TWO_PI;
-  const near = dist(x, y, L.cx + L.R * Math.cos(angle), L.cy - L.R * Math.sin(angle)) < Math.max(30, L.R * 0.35);
-  dragOffset = near ? off : 0;
-  // Start measuring from where the point is now, then turn it to the finger.
-  lastDragAngle = near ? a - off : current;
-  if (!near) turnTo(a);
-  lastDragAngle = a - dragOffset;
+  // A formula's own controls get the press first.
+  if (current.controls && current.controls.press(x, y)) return;
+  if (current.press) current.press(x, y);
 }
 
 function moveAt(x, y) {
-  if (slidingSpeed) setSpeedFromX(x);
-  if (dragging) turnTo(pointerAngle(x, y) - dragOffset);
+  if (slidingSpeed) { setSpeedFromX(x); return; }
+  if (current.controls && current.controls.drag && current.controls.drag(x, y)) return;
+  if (current.drag) current.drag(x, y);
 }
 
 function releaseAt() {
-  if (dragging) {
-    dragging = false;
-    playing = wasPlaying;       // carry on if it was playing before the drag
-  }
   slidingSpeed = false;
+  if (current.controls && current.controls.release) current.controls.release();
+  if (current.release) current.release();
 }
 
 // p5 listens for mouse and touch events on the whole window, not just the canvas.
 // Returning false cancels the browser's default action, so only do that for
 // events that belong to the canvas or to a drag that began on it.
-// Otherwise a tap on the "← Apps" link would be cancelled and go nowhere.
+// Otherwise a tap on the "← Apps" link or the formula menu would be cancelled.
 let canvasPointer = false;   // did the current press or touch begin on the canvas?
 
 function onCanvas(x, y) {
@@ -221,7 +262,7 @@ function mouseReleased() {
 
 function touchStarted() {
   if (touches.length === 0) return;
-  if (!onCanvas(mouseX, mouseY)) return;   // e.g. the "← Apps" link: leave it to the browser
+  if (!onCanvas(mouseX, mouseY)) return;   // e.g. the "← Apps" link or the menu: leave it to the browser
   canvasPointer = true;
   pressAt(mouseX, mouseY);
   return false;                  // stop the browser from also scrolling or zooming
@@ -248,18 +289,11 @@ window.addEventListener('touchcancel', () => {
 // ---------- keyboard ----------
 
 function keyPressed() {
+  if (menuHasFocus()) return;    // arrows, Space and letters belong to the menu
+
   const k = key;
   if (k === ' ' || k === 'p' || k === 'P') {
     playing = !playing;
-    return false;
-  }
-  const step = keyIsDown(SHIFT) ? PI / 12 : PI / 60;
-  if (keyCode === LEFT_ARROW || keyCode === DOWN_ARROW) {
-    angle -= step;               // clockwise
-    return false;
-  }
-  if (keyCode === RIGHT_ARROW || keyCode === UP_ARROW) {
-    angle += step;               // counter-clockwise
     return false;
   }
   if (k === '+' || k === '=' || k === ']') {
@@ -270,4 +304,6 @@ function keyPressed() {
     speed = Math.max(MIN_SPEED, Math.round((speed - 0.25) * 20) / 20);
     return false;
   }
+  // Other keys go to the formula.
+  if (current.keyPressed && current.keyPressed()) return false;
 }

@@ -10,7 +10,14 @@
 </head>
 <body>
   <!-- Small link back to the Apps page (one folder up). -->
-  <div id="topbar"><a href="../">&larr; Apps</a></div>
+  <div id="topbar">
+    <a href="../">&larr; Apps</a>
+    <!-- The formula menu. sketch.js fills it with the formulas that are loaded. -->
+    <span id="picker">
+      <label for="formula-select">Formula</label>
+      <select id="formula-select"></select>
+    </span>
+  </div>
 
   <!-- p5.js puts the canvas inside this element. -->
   <main id="stage"></main>
@@ -20,11 +27,13 @@
   <!-- Order matters:
        1. the p5 library
        2. theme.js  = the site's colours, in one place
-       3. euler.js  = the Euler's formula picture
+       3. euler.js  = Euler's formula (each formula has its own file)
        4. sketch.js = the canvas, the controls and the input (touch, mouse, keyboard) -->
   <script src="lib/p5.min.js"></script>
   <script src="theme.js"></script>   <!-- theme.js = the site's colours, in one place -->
   <script src="euler.js"></script>
+  <script src="fourier.js"></script>
+  <script src="lissajous.js"></script>
   <script src="sketch.js"></script>
 </body>
 </html>

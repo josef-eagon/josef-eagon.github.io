@@ -32,3 +32,6 @@ function frameGlowOn() {
   drawingContext.shadowColor = 'rgba(51, 255, 102, 0.3)';
   drawingContext.shadowBlur = 8;
 }
+
+// Formulas add themselves here (see "Add a formula" in the README).
+const FORMULAS = [];

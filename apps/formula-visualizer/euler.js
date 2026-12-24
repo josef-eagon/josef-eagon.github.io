@@ -10,8 +10,19 @@
 // the real axis points right, and the imaginary axis points up.
 // (Screen y grows downward, so every height is drawn as  -sin x  in pixels.)
 //
-// This file only draws. The angle, play/pause and speed live in sketch.js.
+// This file holds Euler's state, its dragging and its keys.
+// Play/pause, speed and the shared controls live in sketch.js.
 // The colours come from THEME in theme.js.
+
+
+// ---------- Euler's own state ----------
+let angle = 0;            // x, in radians. It keeps growing past 2pi (the readout wraps it).
+const BASE_SPEED = Math.PI * 2 / 8;   // radians per second at speed 1
+
+let dragging = false;     // dragging the point around the circle?
+let dragOffset = 0;       // keeps the point from jumping when you grab it a bit off-centre
+let lastDragAngle = 0;
+let wasPlaying = false;
 
 // Sine and cosine differ by brightness AND line style,
 // so you can tell them apart without relying on colour:
@@ -64,22 +75,18 @@ function nearOddPi(x) {
 //                              the sine wave above the cosine wave.
 function eulerLayout(W, H) {
   const L = { W, H, portrait: H >= W * 0.95 };
-  const pad = Math.max(8, Math.round(Math.min(W, H) * 0.025));
+  const pad = ui.pad;
   L.pad = pad;
 
-  // Text sizes grow a little on bigger screens.
+  // Text sizes grow a little on bigger screens. The shared sizes come from sketch.js.
   const s = Math.min(W, H);
   L.fsFormula = constrain(Math.round(s * 0.085), 26, 46);
-  L.fsReadout = constrain(Math.round(s * 0.058), 19, 32);
+  L.fsReadout = ui.fsReadout;
   L.fsNote    = constrain(Math.round(s * 0.048), 16, 24);
-  L.fsSmall   = constrain(Math.round(s * 0.045), 15, 22);
+  L.fsSmall   = ui.fsSmall;
 
-  // Controls along the bottom: a play/pause button and a speed slider.
-  L.ctrlH = 48;                                   // touch target height
-  L.ctrlY = H - pad - L.ctrlH;
-  L.play = { x: pad, y: L.ctrlY, w: constrain(Math.round(W * 0.3), 112, 150), h: L.ctrlH };
-  const sx = L.play.x + L.play.w + Math.max(24, Math.round(W * 0.05));
-  L.speed = { x: sx, y: L.ctrlY, w: W - pad - sx - 10, h: L.ctrlH };
+  // The shared play/pause and speed controls sit along the bottom (see sketch.js).
+  L.ctrlY = ui.ctrlY;
 
   // Header at the top: formula, readout, one line of explanation.
   L.formulaY = pad + L.fsFormula * 0.8;
@@ -528,3 +535,91 @@ function drawEulerHeader(L, x) {
   }
   text(note, W / 2, L.noteY);
 }
+
+// ---------- dragging the point (called by sketch.js) ----------
+
+// Angle of the pointer around the circle's centre (maths angle, counter-clockwise).
+function pointerAngle(x, y) {
+  return Math.atan2(L.cy - y, x - L.cx);
+}
+
+// Move "angle" so that its position on the circle becomes "target",
+// taking the short way round. This keeps the wave smooth across the 0 / 2pi seam.
+function turnTo(target) {
+  let diff = target - lastDragAngle;
+  while (diff > PI) diff -= TWO_PI;
+  while (diff < -PI) diff += TWO_PI;
+  angle += diff;
+  lastDragAngle = target;
+}
+
+// ---------- the formula object that sketch.js runs ----------
+
+const eulerFormula = {
+  name: "Euler's formula",
+
+  reset() {
+    angle = 0;
+    dragging = false;
+  },
+
+  layout(w, h) {
+    L = eulerLayout(w, h);
+    L.play = ui.play;      // the shared controls, kept here with the rest of the layout
+    L.speed = ui.speed;
+  },
+
+  update(dt) {
+    if (!dragging) angle += BASE_SPEED * speed * dt / 1000;
+  },
+
+  draw() {
+    drawEulerHeader(L, angle);
+    drawEuler(L, angle);
+  },
+
+  // Grab the point. It jumps to the finger's direction,
+  // unless the finger lands close to the point, in which case it keeps its offset.
+  press(x, y) {
+    dragging = true;
+    wasPlaying = playing;
+    playing = false;
+    const a = pointerAngle(x, y);
+    const current = ((angle % TWO_PI) + TWO_PI) % TWO_PI;
+    let off = a - current;
+    while (off > PI) off -= TWO_PI;
+    while (off < -PI) off += TWO_PI;
+    const near = dist(x, y, L.cx + L.R * Math.cos(angle), L.cy - L.R * Math.sin(angle)) < Math.max(30, L.R * 0.35);
+    dragOffset = near ? off : 0;
+    // Start measuring from where the point is now, then turn it to the finger.
+    lastDragAngle = near ? a - off : current;
+    if (!near) turnTo(a);
+    lastDragAngle = a - dragOffset;
+  },
+
+  drag(x, y) {
+    if (dragging) turnTo(pointerAngle(x, y) - dragOffset);
+  },
+
+  release() {
+    if (dragging) {
+      dragging = false;
+      playing = wasPlaying;       // carry on if it was playing before the drag
+    }
+  },
+
+  keyPressed() {
+    const step = keyIsDown(SHIFT) ? PI / 12 : PI / 60;
+    if (keyCode === LEFT_ARROW || keyCode === DOWN_ARROW) {
+      angle -= step;               // clockwise
+      return true;
+    }
+    if (keyCode === RIGHT_ARROW || keyCode === UP_ARROW) {
+      angle += step;               // counter-clockwise
+      return true;
+    }
+    return false;
+  },
+};
+
+FORMULAS.push(eulerFormula);
