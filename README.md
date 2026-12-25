@@ -89,6 +89,8 @@ Near the top of `build.py` there are three easy settings. Change one, save the f
 
 Some fables have a short clip or a picture, shown between the title and the story.
 
+A fable with one also gets a small card icon after its title in the stories list. That happens by itself when you add the `media:` line.
+
 1. Put the file in the `media/` folder. Use a simple name, like `a-man-and-his-horse.mp4` or `the-fox-and-the-grapes.jpg`. Pictures can be `.jpg`, `.png`, or `.webp`. Videos should be `.mp4`.
 2. Open the fable's `.txt` file and add a `media:` line in the header, naming that file:
 

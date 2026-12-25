@@ -396,18 +396,31 @@ def story_page(fable: dict) -> str:
     return page_shell(fable["display_title"], inner, extra_script=has_video)
 
 
+# Small playing-card icon shown on the stories list after any fable that has a
+# card (a media: line). It's drawn here, so there is no image file to look after.
+# TODO: this is a stand-in. Swap it for a low-pixel version of the fable card back
+# once that design exists.
+CARD_ICON = (
+    '&#8288;<svg class="card-icon" viewBox="0 0 11 15" role="img" aria-label="has a card">'
+    '<title>Has a card</title>'
+    '<rect x="0.5" y="0.5" width="10" height="14"/>'
+    '<path d="M5.5 4 L8 7.5 L5.5 11 L3 7.5 Z"/></svg>'
+)
+
+
 def index_page(fables: list[dict]) -> str:
     items = []
     for f in fables:
         href = html.escape(f"{f['slug']}.html", quote=True)
         name = html.escape(f["display_title"])
+        icon = CARD_ICON if f["media_path"] and f["media_path"].is_file() else ""
         if SHOW_DATES:
             date = html.escape(f["date"])
             items.append(
-                f'      <li><a href="{href}">{name}</a> <span class="dim">{date}</span></li>'
+                f'      <li><a href="{href}">{name}</a>{icon} <span class="dim">{date}</span></li>'
             )
         else:
-            items.append(f'      <li><a href="{href}">{name}</a></li>')
+            items.append(f'      <li><a href="{href}">{name}</a>{icon}</li>')
     menu = "\n".join(items)
 
     inner = f"""    <p><span class="prompt">josef@portfolio:~/stories$</span> ls</p>

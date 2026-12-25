@@ -90,6 +90,15 @@ a:hover, a:focus {             /* invert colors on hover, like a selected menu i
 .menu { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; }
 .menu li { margin: 0.25rem 0; }
 .menu li::before { content: "> "; color: var(--phosphor-dim); } /* arrow before each item */
+.card-icon {                    /* small card after a fable that has one */
+  width: 11px;
+  height: 15px;
+  margin-left: 0.9rem;
+  vertical-align: -1px;
+  fill: none;
+  stroke: var(--phosphor);
+}
+.card-icon path { fill: var(--phosphor); stroke: none; }
 
 /* ---------- 5. THE BLINKING CURSOR ---------- */
 .cursor {
