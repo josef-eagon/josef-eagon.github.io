@@ -1,0 +1,9 @@
+order: 048
+name: Venonat
+year: 1999
+set: Jungle
+number: 63
+variety: 1st Edition
+grade: 8 NM-MT
+image: venonat-jungle.jpg
+---

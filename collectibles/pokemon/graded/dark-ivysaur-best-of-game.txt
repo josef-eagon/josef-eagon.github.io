@@ -1,0 +1,9 @@
+order: 002
+name: Dark Ivysaur
+year: 2003
+set: Best of Game Promos
+number: 6
+variety: 
+grade: 9 MINT
+image: dark-ivysaur-best-of-game.jpg
+---

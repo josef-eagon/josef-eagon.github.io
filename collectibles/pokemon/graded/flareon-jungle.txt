@@ -1,0 +1,9 @@
+order: 136
+name: Flareon Holo
+year: 1999
+set: Jungle
+number: 3
+variety: 
+grade: 6 EX-MT
+image: flareon-jungle.jpg
+---

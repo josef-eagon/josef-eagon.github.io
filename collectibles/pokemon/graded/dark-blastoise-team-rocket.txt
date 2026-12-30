@@ -1,0 +1,9 @@
+order: 009
+name: Dark Blastoise
+year: 2000
+set: Team Rocket
+number: 20
+variety: 1st Edition
+grade: 8 NM-MT
+image: dark-blastoise-team-rocket.jpg
+---

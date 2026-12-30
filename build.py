@@ -632,7 +632,8 @@ def load_graded() -> list[dict]:
             image = ""
         meta.pop("cert", None)  # never shown; keep cert numbers out of the public site
         cards.append({**meta, "slug": slug, "order": order, "image": image, "note": note})
-    cards.sort(key=lambda c: (c["order"], c["slug"]))
+    # Same Pokédex number: older cards first.
+    cards.sort(key=lambda c: (c["order"], c.get("year", ""), c["slug"]))
     return cards
 
 
