@@ -3,6 +3,7 @@
 # Lines starting with # are notes and don't show on the site.
 # Kept in Pokedex order (#1 Bulbasaur to #151 Mew).
 # These came from the graded PSA slabs:
+Dark Ivysaur, Best of Game Promos
 Charizard V, Sword & Shield Black Star Promos
 Raticate, XY Evolutions
 Pikachu, Scarlet & Violet Black Star Promos
@@ -16,7 +17,9 @@ Magneton, Fossil
 Drowzee, Team Rocket
 Hitmonchan, Base Set
 Tangela, Japanese XY Cruel Traitor
+Staryu, Base Set
 Magmar, Fossil
+Tauros, Jungle
 Eevee ex, Scarlet & Violet Black Star Promos
 Dark Jolteon, Team Rocket
 Flareon ex, Prismatic Evolutions

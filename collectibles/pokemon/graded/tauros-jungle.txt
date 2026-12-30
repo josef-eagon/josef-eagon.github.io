@@ -1,0 +1,9 @@
+order: 128
+name: Tauros
+year: 1999
+set: Jungle
+number: 47
+variety: 1st Edition
+grade: 7 NM
+image: tauros-jungle.jpg
+---

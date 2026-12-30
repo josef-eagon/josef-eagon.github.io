@@ -1,0 +1,9 @@
+order: 120
+name: Staryu
+year: 1999
+set: Base Set
+number: 65
+variety: 1st Edition
+grade: 6 EX-MT
+image: staryu-base-set.jpg
+---
