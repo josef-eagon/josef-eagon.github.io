@@ -19,10 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -30,26 +30,20 @@ jobs:
         run: python3 build.py
 
       - name: Set up Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Assemble published files
-        run: |
-          mkdir -p _site/photos
-          cp index.html style.css script.js .nojekyll _site/
-          cp -r stories media _site/
-          cp photos/index.html _site/photos/
-          for f in collectibles/index.html collectibles/pokemon/index.html contact/index.html apps/index.html; do
-            mkdir -p "_site/$(dirname "$f")"
-            cp "$f" "_site/$f"
-          done
-          # App folders (each app lives in its own folder under apps/)
-          cp -r apps/fable-quest _site/apps/
-          cp -r apps/formula-visualizer _site/apps/
+        run: python3 tools/assemble.py
+
+      - name: Check published Collectibles pages
+        run: python3 tools/public-check.py _site
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+          # Keep the previous behavior, which included .nojekyll.
+          include-hidden-files: true
 
   deploy:
     needs: build
@@ -60,4 +54,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

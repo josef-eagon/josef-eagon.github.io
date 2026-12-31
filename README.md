@@ -16,6 +16,7 @@ site/
 ├── style.css           ← ALL the styling: colors, font, scanlines, glow
 ├── script.js           ← optional effects (typing on the home page, video motion setting)
 ├── build.py            ← the script that turns fable text into web pages
+├── tools/              ← publishing and privacy scripts (not shown on the website)
 ├── fables/             ← the fables themselves (this is what you edit)
 │   ├── a-man-and-his-horse.txt
 │   └── ...
@@ -181,6 +182,65 @@ You don't have to run anything on your computer to update the live site.
 
 The stories pages are built automatically from the files in `fables/`, and the Photos page is built from `photos/cards/` and `media/photos/`. You don't need to edit anything in `stories/` or `photos/index.html`, or run `python3 build.py`, for a change to go live — that's only for previewing on your own computer.
 
+### Which files visitors get
+
+`python3 build.py` builds the pages, and `python3 tools/assemble.py` then copies the public files into `_site/`. GitHub runs both steps automatically. `_site/` is not saved in Git, and every assembly recreates it, so deleted pages don't linger.
+
+The assembly includes every file except:
+
+- Git and GitHub files (`.git/`, `.github/`, `.gitignore`), other hidden files (the empty `.nojekyll` file is the exception), and `_site/` itself.
+- Source material: `fables/`, `photos/cards/`, `collectibles/pokemon/graded/`, other `.txt` source files, and README files.
+- Building and maintenance files: `build.py`, `tools/`, caches, and files Git ignores (except the pages `build.py` generates).
+
+Folders inside `apps/` are copied whole, including the apps' own README and license files, which were already public. The Apps page's source list, `apps/apps.txt`, stays out.
+
+To add a new section, create a folder with an `index.html` file and link to it. Everything in that folder that isn't excluded above will be published, so keep private files outside this repository. If you later make `build.py` generate another page and add that page to `.gitignore`, add it to `GENERATED_FILES` in `tools/assemble.py` too, so it still gets published.
+
+### Publishing from the bot's computer
+
+Only publish after Josef has approved the change.
+
+```sh
+tools/publish.sh --dry-run          # build and check; don't commit or push
+tools/publish.sh "Describe the change"
+tools/publish.sh status             # check GitHub Actions once
+```
+
+The publish command:
+
+1. Builds the pages and assembles `_site/`.
+2. Checks for private information in the repository files, the published files, and the commit message.
+3. Serves `_site/` on a free local port and checks that the main pages open.
+4. Shows a summary of the changes, commits, and pushes to `main`.
+5. Prints the GitHub Actions run number and exits without waiting for the site to go live.
+
+It publishes **all** current changes, including new and deleted files. Put several related changes into one publish. If a check fails before the commit, nothing is committed or pushed, and the staging area is restored to how it was. The script never force-pushes.
+
+If GitHub is slow, use `tools/publish.sh status` to check once in a while. If a commit was made but the push failed, `tools/publish.sh push` runs the checks again and retries the push (only for an approved commit).
+
+### Privacy checks
+
+The local privacy check reads the private list from outside the repository, by default `/workspace/portfolio-site/incoming-cards/`:
+
+- `cert-map.txt` and `psa-certs.json`: every 7–10 digit number is treated as private.
+- `private-strings.txt`: other private words or phrases, one per line.
+
+Set `SITE_PRIVACY_DIR` to use a different folder outside the repository. If any of these files is missing or unreadable, the check stops. Errors say where a problem was found without repeating the private value.
+
+Git runs this check automatically before each commit and on each commit message, and again before a push. On a new copy of the repository, install those hooks once:
+
+```sh
+python3 tools/install-hooks.py
+```
+
+To run the check yourself on staged files:
+
+```sh
+python3 tools/privacy-check.py --staged
+```
+
+GitHub also runs `tools/public-check.py` before deploying. It doesn't have or need the private list: it fails if any text file in the published `collectibles/` folder contains 8 or more digits in a row. Still check card photos yourself; these scripts can't recognize numbers drawn inside a picture.
+
 ## Collectibles (Pokémon cards)
 
 The Collectibles page lives in `collectibles/`. `python3 build.py` creates `collectibles/index.html` and `collectibles/pokemon/index.html`. Don't edit those two by hand.
@@ -252,4 +312,4 @@ Oregon Trail | oregon-trail/index.html | A journey west, with a few detours.
 
 Lines starting with `#` are notes to yourself and don't show on the page. While the file has no apps, the page says "No apps yet. First one loading...". To take an app off the page, delete its line (or put a `#` in front of it) and rebuild.
 
-Fable Quest lives in `apps/fable-quest/` on this site. Each app gets its own folder under `apps/`. The publishing step on GitHub only copies folders it is told about, so when you add a new app folder, add a `cp -r apps/<folder> _site/apps/` line to `.github/workflows/deploy.yml` too (next to the Fable Quest line), or the app's link will show a "404 not found" page.
+Fable Quest lives in `apps/fable-quest/` on this site. Each app gets its own folder under `apps/`. New app folders and new pages are published automatically; you don't need to edit the publishing workflow.

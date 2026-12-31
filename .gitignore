@@ -11,3 +11,6 @@ apps/index.html
 __pycache__/
 *.pyc
 .DS_Store
+
+# Files assembled for publishing
+/_site/
